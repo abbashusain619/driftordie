@@ -91,7 +91,8 @@ func _on_body_entered(body: Node2D) -> void:
 	elif body.is_in_group("obstacle"):
 		if body.has_method("flash_hit"):
 			body.call("flash_hit", missile_color)
-		GameEvents.missile_destroyed.emit(global_position, missile_color, "obstacle", score_value)
+		if arm_timer <= 0.0:
+			GameEvents.missile_destroyed.emit(global_position, missile_color, "obstacle", score_value)
 		_destroy_silently()
 
 
@@ -132,7 +133,7 @@ func _on_fuel_timer_timeout() -> void:
 
 
 func detonate_by_emp() -> void:
-	if is_destroyed:
+	if is_destroyed or is_dying or not launched:
 		return
 	GameEvents.missile_destroyed.emit(global_position, missile_color, "emp", score_value)
 	_destroy_silently()

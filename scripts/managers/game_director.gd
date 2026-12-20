@@ -125,6 +125,8 @@ func _spawn_hazard(blueprint: PackedScene) -> void:
 
 	var hazard: Node2D = blueprint.instantiate() as Node2D
 	hazard.global_position = spawn_pos
+	if "obstacle_manager" in hazard:
+		hazard.set("obstacle_manager", obstacle_manager)
 	if hazard is BaseMissile:
 		hazard.rotation = spawn_pos.direction_to(player.global_position).angle()
 	missiles_root.add_child(hazard)

@@ -199,6 +199,8 @@ func _clear_nearby_missiles(radius: float) -> void:
 		for node in get_tree().get_nodes_in_group(group_name):
 			if node is BaseMissile and is_instance_valid(node):
 				var missile: BaseMissile = node as BaseMissile
+				if not missile.launched or missile.is_destroyed or missile.is_dying:
+					continue
 				if missile.global_position.distance_to(global_position) <= radius:
 					missile.detonate_by_emp()
 
@@ -229,11 +231,6 @@ func start_attract_demo() -> void:
 func reset_for_run(start_pos: Vector2, start_rotation: float = -PI / 2.0) -> void:
 	_reset_common(start_pos, start_rotation, true)
 	velocity = transform.x * 240.0
-
-
-func stop_and_idle(start_pos: Vector2) -> void:
-	_reset_common(start_pos, -PI / 2.0, false)
-	velocity = Vector2.ZERO
 
 
 func _reset_common(start_pos: Vector2, start_rotation: float, active_flag: bool) -> void:

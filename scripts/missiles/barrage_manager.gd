@@ -3,9 +3,23 @@ extends Node2D
 const WARNING_DURATION: float = 0.65
 const LASER_LENGTH: float = 2600.0
 
+var obstacle_manager: Node2D = null
 var _warning_timer: float = WARNING_DURATION
 var _warning_active: bool = true
 var _pattern: int = 0
+
+
+func _is_pos_clear(world_pos: Vector2) -> bool:
+	if obstacle_manager == null:
+		return true
+	return bool(obstacle_manager.call("is_position_clear", world_pos, 52.0))
+
+
+func _nudge_clear_backward(child: Node2D) -> void:
+	for _step in 3:
+		if _is_pos_clear(child.global_position):
+			return
+		child.global_position -= child.global_transform.x * 110.0
 
 
 func _ready() -> void:
@@ -23,8 +37,12 @@ func _ready() -> void:
 			# Pattern 0: The Chaotic Web (omnidirectional)
 			for child in get_children():
 				if child.is_in_group("barrage_missile"):
-					var random_angle: float = randf() * TAU
-					var spawn_pos: Vector2 = target.global_position + Vector2.from_angle(random_angle) * spawn_dist
+					var spawn_pos: Vector2 = target.global_position + Vector2.from_angle(randf() * TAU) * spawn_dist
+					for _attempt in 8:
+						var candidate: Vector2 = target.global_position + Vector2.from_angle(randf() * TAU) * spawn_dist
+						if _is_pos_clear(candidate):
+							spawn_pos = candidate
+							break
 					var aim_offset: Vector2 = Vector2(randf_range(-220.0, 220.0), randf_range(-220.0, 220.0))
 					child.global_position = spawn_pos
 					child.look_at(target.global_position + aim_offset)
@@ -35,6 +53,7 @@ func _ready() -> void:
 				if child.is_in_group("barrage_missile"):
 					child.position = Vector2(0.0, float(index - 2) * 110.0)
 					child.rotation = 0.0
+					_nudge_clear_backward(child)
 					index += 1
 		2:
 			# Pattern 2: The Shotgun Fan
@@ -44,6 +63,7 @@ func _ready() -> void:
 					var ang: float = deg_to_rad(float(index - 2) * 14.0)
 					child.position = Vector2.from_angle(ang) * 48.0
 					child.rotation = ang
+					_nudge_clear_backward(child)
 					index += 1
 
 	AudioManager.play("warning")

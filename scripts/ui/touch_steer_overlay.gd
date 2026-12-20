@@ -43,7 +43,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var touch: InputEventScreenTouch = event as InputEventScreenTouch
 		var local_pos: Vector2 = get_global_transform_with_canvas().affine_inverse() * touch.position
-		if touch.pressed and local_pos.y >= TOP_HUD_SAFE_Y:
+		var safe_top: float = TOP_HUD_SAFE_Y + float(UIThemeHelper.get_safe_insets(size)["top"])
+		if touch.pressed and local_pos.y >= safe_top:
 			var side: float = -1.0 if local_pos.x < size.x * 0.5 else 1.0
 			_active_touches[touch.index] = side
 			_touch_order.erase(touch.index)

@@ -121,6 +121,7 @@ func _return_to_menu() -> void:
 	get_tree().paused = false
 	_state = GameState.MENU
 	game_director.call("stop")
+	game_director.set("survival_time", 0.0)
 	game_director.call("clear_missiles")
 	pickup_manager.call("stop")
 	pickup_manager.call("clear_all")

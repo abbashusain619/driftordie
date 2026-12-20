@@ -7,6 +7,8 @@ signal settings_pressed()
 const RetroLogoScript: GDScript = preload("res://scripts/ui/retro_logo.gd")
 const BLINK_INTERVAL: float = 0.45
 
+var _header_style: StyleBoxFlat = null
+var _footer_style: StyleBoxFlat = null
 var _best_score_lbl: Label = null
 var _best_time_lbl: Label = null
 var _career_lbl: Label = null
@@ -21,7 +23,23 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
+	_apply_safe_area()
 	refresh_stats()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_apply_safe_area()
+
+
+func _apply_safe_area() -> void:
+	if _header_style == null or _footer_style == null:
+		return
+	var insets: Dictionary = UIThemeHelper.get_safe_insets(get_viewport_rect().size)
+	_header_style.content_margin_top = 18.0 + float(insets["top"])
+	_header_style.content_margin_left = 18.0 + float(insets["left"])
+	_header_style.content_margin_right = 18.0 + float(insets["right"])
+	_footer_style.content_margin_bottom = 12.0 + float(insets["bottom"])
 
 
 func _process(delta: float) -> void:
@@ -43,16 +61,16 @@ func _build_ui() -> void:
 
 	# 1. Top full-width coin-op scoreboard header (gold bottom rule)
 	var header: PanelContainer = PanelContainer.new()
-	var header_style: StyleBoxFlat = StyleBoxFlat.new()
-	header_style.bg_color = UIThemeHelper.COL_INK
-	header_style.border_color = UIThemeHelper.COL_GOLD
-	header_style.border_width_bottom = 3
-	header_style.set_corner_radius_all(0)
-	header_style.content_margin_left = 18.0
-	header_style.content_margin_right = 18.0
-	header_style.content_margin_top = 18.0
-	header_style.content_margin_bottom = 12.0
-	header.add_theme_stylebox_override("panel", header_style)
+	_header_style = StyleBoxFlat.new()
+	_header_style.bg_color = UIThemeHelper.COL_INK
+	_header_style.border_color = UIThemeHelper.COL_GOLD
+	_header_style.border_width_bottom = 3
+	_header_style.set_corner_radius_all(0)
+	_header_style.content_margin_left = 18.0
+	_header_style.content_margin_right = 18.0
+	_header_style.content_margin_top = 18.0
+	_header_style.content_margin_bottom = 12.0
+	header.add_theme_stylebox_override("panel", _header_style)
 	root_box.add_child(header)
 
 	var hdr_row: HBoxContainer = HBoxContainer.new()
@@ -151,16 +169,16 @@ func _build_ui() -> void:
 
 	# 5. Thin bottom career stats footer bar
 	var footer: PanelContainer = PanelContainer.new()
-	var footer_style: StyleBoxFlat = StyleBoxFlat.new()
-	footer_style.bg_color = UIThemeHelper.COL_INK
-	footer_style.border_color = UIThemeHelper.COL_CREAM
-	footer_style.border_width_top = 3
-	footer_style.set_corner_radius_all(0)
-	footer_style.content_margin_left = 12.0
-	footer_style.content_margin_right = 12.0
-	footer_style.content_margin_top = 10.0
-	footer_style.content_margin_bottom = 12.0
-	footer.add_theme_stylebox_override("panel", footer_style)
+	_footer_style = StyleBoxFlat.new()
+	_footer_style.bg_color = UIThemeHelper.COL_INK
+	_footer_style.border_color = UIThemeHelper.COL_CREAM
+	_footer_style.border_width_top = 3
+	_footer_style.set_corner_radius_all(0)
+	_footer_style.content_margin_left = 12.0
+	_footer_style.content_margin_right = 12.0
+	_footer_style.content_margin_top = 10.0
+	_footer_style.content_margin_bottom = 12.0
+	footer.add_theme_stylebox_override("panel", _footer_style)
 	root_box.add_child(footer)
 
 	_career_lbl = Label.new()

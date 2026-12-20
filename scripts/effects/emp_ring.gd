@@ -42,6 +42,8 @@ func _sweep_missiles() -> void:
 		for node in nodes:
 			if node is BaseMissile and is_instance_valid(node):
 				var missile: BaseMissile = node as BaseMissile
+				if not missile.launched or missile.is_destroyed or missile.is_dying:
+					continue
 				if missile.global_position.distance_to(_origin) <= _current_radius:
 					missile.detonate_by_emp()
 

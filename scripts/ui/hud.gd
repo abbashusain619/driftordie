@@ -2,6 +2,8 @@ extends Control
 
 signal pause_pressed()
 
+var _top_margin: MarginContainer = null
+var _status_row: HBoxContainer = null
 var _score_lbl: Label = null
 var _best_lbl: Label = null
 var _combo_lbl: Label = null
@@ -18,21 +20,38 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
+	_apply_safe_area()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_apply_safe_area()
+
+
+func _apply_safe_area() -> void:
+	if _top_margin == null or _status_row == null:
+		return
+	var insets: Dictionary = UIThemeHelper.get_safe_insets(get_viewport_rect().size)
+	_top_margin.add_theme_constant_override("margin_top", 20 + int(insets["top"]))
+	_top_margin.add_theme_constant_override("margin_left", 14 + int(insets["left"]))
+	_top_margin.add_theme_constant_override("margin_right", 14 + int(insets["right"]))
+	_status_row.offset_top = -270.0 - float(insets["bottom"])
+	_status_row.offset_bottom = -224.0 - float(insets["bottom"])
 
 
 func _build_ui() -> void:
-	var top_margin: MarginContainer = MarginContainer.new()
-	top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_margin.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_margin.add_theme_constant_override("margin_left", 14)
-	top_margin.add_theme_constant_override("margin_right", 14)
-	top_margin.add_theme_constant_override("margin_top", 20)
-	add_child(top_margin)
+	_top_margin = MarginContainer.new()
+	_top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_margin.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_top_margin.add_theme_constant_override("margin_left", 14)
+	_top_margin.add_theme_constant_override("margin_right", 14)
+	_top_margin.add_theme_constant_override("margin_top", 20)
+	add_child(_top_margin)
 
 	var top_row: HBoxContainer = HBoxContainer.new()
 	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_row.add_theme_constant_override("separation", 8)
-	top_margin.add_child(top_row)
+	_top_margin.add_child(top_row)
 
 	# Top-left: raw coin-op SCORE / HI / combo meter
 	var left_box: VBoxContainer = VBoxContainer.new()
@@ -122,18 +141,18 @@ func _build_ui() -> void:
 	right_box.add_child(pause_btn)
 
 	# Bottom blocky status tags (above mobile controls)
-	var status_row: HBoxContainer = HBoxContainer.new()
-	status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	status_row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	status_row.offset_top = -270.0
-	status_row.offset_bottom = -224.0
-	status_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	status_row.add_theme_constant_override("separation", 12)
-	add_child(status_row)
+	_status_row = HBoxContainer.new()
+	_status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status_row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_status_row.offset_top = -270.0
+	_status_row.offset_bottom = -224.0
+	_status_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_status_row.add_theme_constant_override("separation", 12)
+	add_child(_status_row)
 
 	_shield_pill = _make_tag("[SHIELD]", UIThemeHelper.COL_BLUE)
 	_shield_pill.visible = false
-	status_row.add_child(_shield_pill)
+	_status_row.add_child(_shield_pill)
 
 	_boost_pill = PanelContainer.new()
 	_boost_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -143,7 +162,7 @@ func _build_ui() -> void:
 	_boost_lbl.text = "[TURBO 4.0S]"
 	UIThemeHelper.style_label(_boost_lbl, 13, UIThemeHelper.COL_CREAM, 2)
 	_boost_pill.add_child(_boost_lbl)
-	status_row.add_child(_boost_pill)
+	_status_row.add_child(_boost_pill)
 
 
 func _make_tag(text: String, bg_color: Color) -> PanelContainer:

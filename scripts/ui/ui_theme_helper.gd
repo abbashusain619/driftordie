@@ -113,3 +113,21 @@ static func format_time(seconds: float) -> String:
 	var mins: int = total / 60
 	var secs: int = total % 60
 	return "%02d:%02d" % [mins, secs]
+
+
+static func get_safe_insets(viewport_size: Vector2) -> Dictionary:
+	var empty: Dictionary = {"top": 0.0, "bottom": 0.0, "left": 0.0, "right": 0.0}
+	if not OS.has_feature("mobile"):
+		return empty
+	var win_size: Vector2i = DisplayServer.window_get_size()
+	if win_size.x <= 0 or win_size.y <= 0:
+		return empty
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	var scale_x: float = viewport_size.x / float(win_size.x)
+	var scale_y: float = viewport_size.y / float(win_size.y)
+	return {
+		"top": maxf(0.0, float(safe.position.y) * scale_y),
+		"left": maxf(0.0, float(safe.position.x) * scale_x),
+		"right": maxf(0.0, float(win_size.x - safe.end.x) * scale_x),
+		"bottom": maxf(0.0, float(win_size.y - safe.end.y) * scale_y),
+	}

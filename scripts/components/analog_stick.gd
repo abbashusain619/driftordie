@@ -13,14 +13,28 @@ var active_touch_index: int = -1
 
 
 func _ready() -> void:
+	_apply_safe_area()
 	knob_pos = size * 0.5
 	queue_redraw()
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED and active_touch_index == -1:
-		knob_pos = size * 0.5
-		queue_redraw()
+	if what == NOTIFICATION_RESIZED:
+		_apply_safe_area()
+		if active_touch_index == -1:
+			knob_pos = size * 0.5
+			queue_redraw()
+
+
+func _apply_safe_area() -> void:
+	if not is_inside_tree():
+		return
+	var bottom_inset: float = float(UIThemeHelper.get_safe_insets(get_viewport_rect().size)["bottom"])
+	var target_bottom: float = -36.0 - bottom_inset
+	var target_top: float = -216.0 - bottom_inset
+	if not is_equal_approx(offset_bottom, target_bottom) or not is_equal_approx(offset_top, target_top):
+		offset_bottom = target_bottom
+		offset_top = target_top
 
 
 func reset_stick() -> void:
