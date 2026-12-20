@@ -81,23 +81,29 @@ func _generate_chunk(coord: Vector2i) -> void:
 	for _attempt in range(target_count * 6):
 		if placed.size() >= target_count:
 			break
+		var variant: int = rng.randi() % ObstacleSprites.VARIANT_COUNT
+		var obs_radius: float = ObstacleSprites.get_bounding_radius(variant)
 		var candidate: Vector2 = origin + Vector2(
 			rng.randf_range(CHUNK_MARGIN, CHUNK_SIZE - CHUNK_MARGIN),
 			rng.randf_range(CHUNK_MARGIN, CHUNK_SIZE - CHUNK_MARGIN)
 		)
-		var obs_radius: float = rng.randf_range(30.0, 50.0)
 		if candidate.length() < SAFE_ORIGIN_RADIUS + obs_radius:
 			continue
 		if not _is_far_from_placed(candidate, placed, MIN_SEPARATION):
 			continue
-		if not is_position_clear(candidate, MIN_SEPARATION * 0.65):
+		if not is_position_clear(candidate, obs_radius + MIN_SEPARATION * 0.55):
 			continue
+
+		var angle: float = 0.0
+		if variant == 1:
+			angle = float(rng.randi_range(0, 7)) * (PI / 4.0)
+		elif variant == 2:
+			angle = float(rng.randi_range(0, 11)) * (PI / 6.0)
 
 		var obs: StaticBody2D = ObstacleScene.instantiate() as StaticBody2D
 		obs.global_position = candidate
 		add_child(obs)
-		var variant: int = rng.randi() % 3
-		obs.call("setup", obs_radius, variant)
+		obs.call("setup", variant, angle)
 		placed.append(obs)
 
 	_chunks[coord] = placed

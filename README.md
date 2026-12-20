@@ -28,7 +28,8 @@ Portrait mobile **80s–90s top-down pixel arcade** survival game built with **G
 - **`assets/shaders/`**
   - `retro_ground.gdshader`: World-locked `4px` virtual-pixel desert dirt-track ground with dithered sand, pebbles, scrub tufts, and late-wave dusk shift.
 - **`scripts/utilities/`**
-  - `pixel_sprites.gd`: Cached nearest-neighbor pixel-art sprite bank.
+  - `pixel_sprites.gd`: Cached nearest-neighbor pixel-art sprite bank (car, missiles, pickups).
+  - `obstacle_sprites.gd`: 5 consistent-scale (`3×`) top-down desert obstacle props with per-prop circle/rect collision specs.
 - **`scripts/player/` & `scripts/components/`**
   - `player.gd`: Framerate-independent drift physics, slip-based tire tracks, and shield/turbo/invulnerability handling.
   - `player_visuals.gd`: Nearest-neighbor rally car sprite, hard world drop shadow, stepped pixel boost flame, and rotating arcade shield brackets.
@@ -39,7 +40,7 @@ Portrait mobile **80s–90s top-down pixel arcade** survival game built with **G
   - `missile_v1.tscn`, `missile_v_2.tscn`, `missile_speed_demon.tscn`: Data-driven inherited scenes.
   - `missile_swerver.gd`, `missile_mini.gd` + `swarm_manager.gd`, `missile_barrage.gd` + `barrage_manager.gd`: Specialized behaviors including blinking dashed red/cream danger stripes.
 - **`scripts/managers/` & `scripts/world/`**
-  - `obstacle_manager.gd` + `obstacle.gd`: Deterministic chunk-streamed desert boulders & oil drums that flash cream on missile impact and kill both player and missiles.
+  - `obstacle_manager.gd` + `obstacle.gd`: Deterministic chunk-streamed desert props (red-rock mesas, roadblocks, rusted car wrecks, cacti, oil barrels) with matching circle/rect hitboxes that flash cream on missile impact and kill both player and missiles.
   - `pickup_manager.gd` + `pickup.gd`: Shield, Zap Bomb (EMP), and Turbo pickups spawned in obstacle-clear lanes.
   - `game_director.gd`: 5-wave escalation spawner (`WAVE 1`–`WAVE 4`, `MAX HEAT`) with viewport-aware off-screen spawns.
   - `world.gd`, `score_tracker.gd`, `effects_spawner.gd`: In-place state machine (`MENU`, `PLAYING`, `PAUSED`, `GAME_OVER`), scoring/combo tracking, and effect spawning.
