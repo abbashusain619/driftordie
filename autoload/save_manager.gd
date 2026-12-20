@@ -29,21 +29,45 @@ func load_data() -> void:
 	if err != OK:
 		return
 
-	high_score = maxi(int(config.get_value(_SECTION_STATS, "high_score", 0)), 0)
-	best_time = maxf(float(config.get_value(_SECTION_STATS, "best_time", 0.0)), 0.0)
-	total_kills = maxi(int(config.get_value(_SECTION_STATS, "total_kills", 0)), 0)
-	best_combo = maxi(int(config.get_value(_SECTION_STATS, "best_combo", 1)), 1)
+	high_score = maxi(_read_int(config, _SECTION_STATS, "high_score", 0), 0)
+	best_time = maxf(_read_float(config, _SECTION_STATS, "best_time", 0.0), 0.0)
+	total_kills = maxi(_read_int(config, _SECTION_STATS, "total_kills", 0), 0)
+	best_combo = maxi(_read_int(config, _SECTION_STATS, "best_combo", 1), 1)
 
-	var raw_mode: String = str(config.get_value(_SECTION_SETTINGS, "control_mode", CONTROL_TOUCH_HALVES))
+	var raw_mode_val: Variant = config.get_value(_SECTION_SETTINGS, "control_mode", CONTROL_TOUCH_HALVES)
+	var raw_mode: String = raw_mode_val if typeof(raw_mode_val) == TYPE_STRING else CONTROL_TOUCH_HALVES
 	if raw_mode == CONTROL_TOUCH_HALVES or raw_mode == CONTROL_ANALOG_STICK:
 		control_mode = raw_mode
 	else:
 		control_mode = CONTROL_TOUCH_HALVES
 
-	sfx_enabled = bool(config.get_value(_SECTION_SETTINGS, "sfx_enabled", true))
-	sfx_volume = clampf(float(config.get_value(_SECTION_SETTINGS, "sfx_volume", 0.85)), 0.0, 1.0)
-	screen_shake_enabled = bool(config.get_value(_SECTION_SETTINGS, "screen_shake_enabled", true))
-	haptics_enabled = bool(config.get_value(_SECTION_SETTINGS, "haptics_enabled", true))
+	sfx_enabled = _read_bool(config, _SECTION_SETTINGS, "sfx_enabled", true)
+	sfx_volume = clampf(_read_float(config, _SECTION_SETTINGS, "sfx_volume", 0.85), 0.0, 1.0)
+	screen_shake_enabled = _read_bool(config, _SECTION_SETTINGS, "screen_shake_enabled", true)
+	haptics_enabled = _read_bool(config, _SECTION_SETTINGS, "haptics_enabled", true)
+
+
+func _read_int(config: ConfigFile, section: String, key: String, fallback: int) -> int:
+	var val: Variant = config.get_value(section, key, fallback)
+	var t: int = typeof(val)
+	if t == TYPE_INT or t == TYPE_FLOAT:
+		return int(val)
+	return fallback
+
+
+func _read_float(config: ConfigFile, section: String, key: String, fallback: float) -> float:
+	var val: Variant = config.get_value(section, key, fallback)
+	var t: int = typeof(val)
+	if t == TYPE_INT or t == TYPE_FLOAT:
+		return float(val)
+	return fallback
+
+
+func _read_bool(config: ConfigFile, section: String, key: String, fallback: bool) -> bool:
+	var val: Variant = config.get_value(section, key, fallback)
+	if typeof(val) == TYPE_BOOL:
+		return bool(val)
+	return fallback
 
 
 func save_data() -> void:

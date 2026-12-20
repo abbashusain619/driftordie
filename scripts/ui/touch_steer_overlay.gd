@@ -8,6 +8,7 @@ const GOLD: Color = Color(0.949, 0.788, 0.161, 1.0)
 
 var steer_axis: float = 0.0
 var is_enabled: bool = false
+var pause_rect_provider: Control = null
 
 var _active_touches: Dictionary = {}
 var _touch_order: Array[int] = []
@@ -37,14 +38,22 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+func _is_over_pause_button(local_pos: Vector2) -> bool:
+	if pause_rect_provider != null and pause_rect_provider.has_method("get_pause_rect"):
+		var rect: Rect2 = pause_rect_provider.call("get_pause_rect")
+		if rect.size != Vector2.ZERO:
+			return rect.grow(12.0).has_point(local_pos)
+	var safe_top: float = TOP_HUD_SAFE_Y + float(UIThemeHelper.get_safe_insets(size)["top"])
+	return local_pos.y < safe_top and local_pos.x > size.x - 100.0
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_enabled:
 		return
 	if event is InputEventScreenTouch:
 		var touch: InputEventScreenTouch = event as InputEventScreenTouch
 		var local_pos: Vector2 = get_global_transform_with_canvas().affine_inverse() * touch.position
-		var safe_top: float = TOP_HUD_SAFE_Y + float(UIThemeHelper.get_safe_insets(size)["top"])
-		if touch.pressed and local_pos.y >= safe_top:
+		if touch.pressed and not _is_over_pause_button(local_pos):
 			var side: float = -1.0 if local_pos.x < size.x * 0.5 else 1.0
 			_active_touches[touch.index] = side
 			_touch_order.erase(touch.index)

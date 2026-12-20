@@ -70,6 +70,15 @@ func reset_camera(world_pos: Vector2) -> void:
 	reset_smoothing()
 
 
+func snap_to_attract_origin(player_pos: Vector2) -> void:
+	_target_look = Vector2.ZERO
+	_current_look = Vector2.ZERO
+	_trauma = 0.0
+	zoom = Vector2.ONE
+	offset = -player_pos
+	reset_smoothing()
+
+
 func _on_shake_requested(intensity: float) -> void:
 	if not SaveManager.screen_shake_enabled:
 		return

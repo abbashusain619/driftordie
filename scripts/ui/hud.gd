@@ -4,6 +4,7 @@ signal pause_pressed()
 
 var _top_margin: MarginContainer = null
 var _status_row: HBoxContainer = null
+var _pause_btn: Button = null
 var _score_lbl: Label = null
 var _best_lbl: Label = null
 var _combo_lbl: Label = null
@@ -130,15 +131,15 @@ func _build_ui() -> void:
 	right_box.alignment = BoxContainer.ALIGNMENT_END
 	top_row.add_child(right_box)
 
-	var pause_btn: Button = Button.new()
-	pause_btn.text = "II"
-	pause_btn.custom_minimum_size = Vector2(56.0, 56.0)
-	UIThemeHelper.style_button(pause_btn, UIThemeHelper.COL_CREAM, 20, 56.0, false)
-	pause_btn.pressed.connect(func() -> void:
+	_pause_btn = Button.new()
+	_pause_btn.text = "II"
+	_pause_btn.custom_minimum_size = Vector2(56.0, 56.0)
+	UIThemeHelper.style_button(_pause_btn, UIThemeHelper.COL_CREAM, 20, 56.0, false)
+	_pause_btn.pressed.connect(func() -> void:
 		AudioManager.play("ui_click")
 		pause_pressed.emit()
 	)
-	right_box.add_child(pause_btn)
+	right_box.add_child(_pause_btn)
 
 	# Bottom blocky status tags (above mobile controls)
 	_status_row = HBoxContainer.new()
@@ -199,6 +200,10 @@ func set_survival_time(seconds: float) -> void:
 		_timer_lbl.text = UIThemeHelper.format_time(seconds)
 
 
+func get_pause_rect() -> Rect2:
+	return _pause_btn.get_global_rect() if _pause_btn != null else Rect2()
+
+
 func show_phase_toast(phase_name: String) -> void:
 	if _phase_lbl == null:
 		return
@@ -207,6 +212,7 @@ func show_phase_toast(phase_name: String) -> void:
 		_phase_tween.kill()
 	_phase_lbl.modulate.a = 1.0
 	_phase_tween = create_tween()
+	_phase_tween.set_pause_mode(Tween.TWEEN_PAUSE_STOP)
 	_phase_tween.tween_interval(0.25)
 	_phase_tween.tween_property(_phase_lbl, "modulate:a", 0.0, 0.01)
 	_phase_tween.tween_interval(0.14)

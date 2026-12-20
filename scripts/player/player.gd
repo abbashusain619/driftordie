@@ -103,6 +103,7 @@ func _compute_turn_input() -> float:
 func _update_drift_effects(should_skid: bool) -> void:
 	left_skid_particles.emitting = should_skid
 	right_skid_particles.emitting = should_skid
+	AudioManager.set_skid_active(is_active and should_skid, boost_timer > 0.0)
 	if should_skid and effects_under_layer != null:
 		if not _is_skidding or _left_trail == null or _right_trail == null:
 			_start_trails()
@@ -188,6 +189,7 @@ func handle_hazard_hit(cause: String, bounce_normal: Vector2 = Vector2.ZERO) -> 
 	velocity = Vector2.ZERO
 	left_skid_particles.emitting = false
 	right_skid_particles.emitting = false
+	AudioManager.set_skid_active(false)
 	_detach_trails()
 	visible = false
 	GameEvents.player_died.emit(cause)
@@ -226,15 +228,16 @@ func start_attract_demo() -> void:
 	_reset_common(Vector2(ATTRACT_RADIUS, 0.0), PI * 0.5, false)
 	is_attract_mode = true
 	velocity = Vector2(0.0, 320.0)
-
+	if game_camera != null and game_camera.has_method("snap_to_attract_origin"):
+		game_camera.call("snap_to_attract_origin", Vector2(ATTRACT_RADIUS, 0.0))
 
 func reset_for_run(start_pos: Vector2, start_rotation: float = -PI / 2.0) -> void:
 	_reset_common(start_pos, start_rotation, true)
 	velocity = transform.x * 240.0
 
-
 func _reset_common(start_pos: Vector2, start_rotation: float, active_flag: bool) -> void:
 	_detach_trails()
+	AudioManager.set_skid_active(false)
 	is_attract_mode = false
 	global_position = start_pos
 	rotation = start_rotation

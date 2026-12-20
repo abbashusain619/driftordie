@@ -50,13 +50,18 @@ func _on_body_entered(body: Node2D) -> void:
 
 	var col: Color = get_pickup_color()
 	var label_text: String = ""
+	var bonus_points: int = 0
 
 	match pickup_type:
 		Type.SHIELD:
 			var granted: bool = false
 			if body.has_method("grant_shield"):
 				granted = bool(body.call("grant_shield"))
-			label_text = "SHIELD" if granted else "SHIELD +250"
+			if granted:
+				label_text = "SHIELD"
+			else:
+				label_text = "SHIELD +250"
+				bonus_points = 250
 		Type.EMP:
 			GameEvents.emp_triggered.emit(global_position, EMP_RADIUS)
 			label_text = "ZAP BOMB!"
@@ -65,7 +70,7 @@ func _on_body_entered(body: Node2D) -> void:
 				body.call("grant_boost", BOOST_DURATION)
 			label_text = "TURBO x2!"
 
-	GameEvents.pickup_collected.emit(global_position, int(pickup_type), label_text, col)
+	GameEvents.pickup_collected.emit(global_position, int(pickup_type), label_text, col, bonus_points)
 	queue_free()
 
 

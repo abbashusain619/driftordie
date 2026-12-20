@@ -36,6 +36,7 @@ func _ready() -> void:
 	game_director.player = player
 	game_director.missiles_root = missiles_root
 	game_director.obstacle_manager = obstacle_manager
+	touch_steer_overlay.set("pause_rect_provider", hud)
 	_connect_signals()
 	_return_to_menu()
 
@@ -48,6 +49,7 @@ func _connect_signals() -> void:
 	GameEvents.shield_broken.connect(_on_shield_broken)
 	GameEvents.phase_changed.connect(_on_phase_changed)
 	GameEvents.control_mode_changed.connect(_on_control_mode_changed)
+	GameEvents.settings_changed.connect(_on_settings_changed)
 	main_menu.play_pressed.connect(_start_new_run)
 	main_menu.toggle_controls_pressed.connect(_on_toggle_controls)
 	main_menu.settings_pressed.connect(func() -> void: _open_settings(GameState.MENU))
@@ -78,14 +80,8 @@ func _physics_process(delta: float) -> void:
 	var tick: Dictionary = _score.tick(delta, bool(player.call("is_boosting")))
 	if bool(tick["score_changed"]):
 		var score_int: int = int(tick["score"])
-		var best: int = maxi(SaveManager.high_score, score_int)
-		GameEvents.score_changed.emit(score_int, best)
-		hud.call("set_score", score_int, best)
-	if bool(tick["combo_active"]):
-		GameEvents.combo_changed.emit(int(tick["combo"]), float(tick["combo_ratio"]))
-		hud.call("set_combo", int(tick["combo"]), float(tick["combo_ratio"]))
-	else:
-		hud.call("set_combo", 1, 0.0)
+		hud.call("set_score", score_int, maxi(SaveManager.high_score, score_int))
+	hud.call("set_combo", int(tick["combo"]) if bool(tick["combo_active"]) else 1, float(tick["combo_ratio"]) if bool(tick["combo_active"]) else 0.0)
 	hud.call("set_survival_time", float(game_director.get("survival_time")))
 	hud.call("set_status", bool(player.get("has_shield")), float(player.get("boost_timer")))
 
@@ -115,7 +111,6 @@ func _start_new_run() -> void:
 	hud.call("set_survival_time", 0.0)
 	hud.call("set_status", false, 0.0)
 	_set_panels(true, false, false, false, false)
-	GameEvents.run_started.emit()
 
 func _return_to_menu() -> void:
 	get_tree().paused = false
@@ -172,8 +167,7 @@ func _close_settings() -> void:
 		main_menu.visible = true
 
 func _on_toggle_controls() -> void:
-	var use_stick: bool = SaveManager.control_mode == SaveManager.CONTROL_TOUCH_HALVES
-	SaveManager.set_control_mode(SaveManager.CONTROL_ANALOG_STICK if use_stick else SaveManager.CONTROL_TOUCH_HALVES)
+	SaveManager.set_control_mode(SaveManager.CONTROL_ANALOG_STICK if SaveManager.control_mode == SaveManager.CONTROL_TOUCH_HALVES else SaveManager.CONTROL_TOUCH_HALVES)
 	main_menu.call("refresh_stats")
 
 func _on_control_mode_changed(_mode: String) -> void:
@@ -213,9 +207,14 @@ func _on_missile_destroyed(pos: Vector2, color: Color, cause: String, base_point
 		_effects.spawn_floating_text(pos, "+%d" % pts, UIThemeHelper.COL_GOLD, 20)
 		AudioManager.play("explosion", 1.25, -8.0)
 
-func _on_pickup_collected(pos: Vector2, pickup_type: int, label_txt: String, color: Color) -> void:
-	if pickup_type == 0 and label_txt.contains("+250"):
-		_score.add_bonus(250)
+func _on_settings_changed() -> void:
+	if _state == GameState.PLAYING or _state == GameState.PAUSED:
+		hud.call("set_score", _score.get_score(), maxi(SaveManager.high_score, _score.get_score()))
+	if not SaveManager.sfx_enabled or SaveManager.sfx_volume <= 0.001:
+		AudioManager.set_skid_active(false)
+
+func _on_pickup_collected(pos: Vector2, _type: int, label_txt: String, color: Color, bonus: int) -> void:
+	_score.add_bonus(bonus)
 	_effects.play_pickup_feedback(pos, label_txt, color)
 
 func _on_player_died(cause: String) -> void:
@@ -237,9 +236,8 @@ func _input(event: InputEvent) -> void:
 		_handle_back_or_pause(false)
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-		if _state == GameState.PLAYING:
-			_pause_game()
+	if (what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT) and _state == GameState.PLAYING:
+		_pause_game()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_handle_back_or_pause(true)
 

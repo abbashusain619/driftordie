@@ -59,9 +59,9 @@ Portrait mobile **80s–90s top-down pixel arcade** survival game built with **G
 
 ## Opening & Exporting for Mobile
 
-1. Open the folder in **Godot 4.7** (or open and re-save in a stable Godot 4.x release if exporting with official stable templates — note `project.godot` keeps `config/features=PackedStringArray("4.7", "Mobile")`).
+1. Open the folder in **Godot 4.7** (or open and re-save in a stable Godot 4.x release before exporting with official mobile templates — note `project.godot` keeps `config/features=PackedStringArray("4.7", "Mobile")`).
 2. Press **Play** to test in the 450×800 portrait preview window (logical viewport `540×960`, `canvas_items` + `expand`).
-3. To export for **Android**: install Android Export Templates, add an Android preset in `Project -> Export`, confirm **Portrait** orientation and package identifier, configure your keystore, and export APK/AAB.
+3. To export for **Android**: install Android Export Templates, add an Android preset in `Project -> Export`, confirm **Portrait** orientation and package identifier, enable the **`VIBRATE`** permission (required for rumble haptics on Android), configure your keystore, and export APK/AAB.
 4. To export for **iOS**: export from macOS with Xcode installed, confirm **Portrait** orientation, and configure signing in Xcode.
 
 > Note: `export_presets.cfg` and `/android/` are ignored by `.gitignore` so local signing credentials and build artifacts are never committed.

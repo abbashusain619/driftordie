@@ -98,9 +98,13 @@ func _build_ui() -> void:
 	_vol_slider.step = 0.05
 	_vol_slider.custom_minimum_size.y = 32.0
 	_vol_slider.value_changed.connect(func(val: float) -> void:
-		SaveManager.set_sfx_volume(val)
+		SaveManager.sfx_volume = clampf(val, 0.0, 1.0)
 		if _vol_lbl != null:
-			_vol_lbl.text = "%d%%" % int(round(val * 100.0))
+			_vol_lbl.text = "%d%%" % int(round(SaveManager.sfx_volume * 100.0))
+	)
+	_vol_slider.drag_ended.connect(func(_changed: bool) -> void:
+		SaveManager.set_sfx_volume(_vol_slider.value)
+		AudioManager.play("ui_click")
 	)
 	vol_row.add_child(_vol_slider)
 

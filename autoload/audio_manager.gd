@@ -5,6 +5,7 @@ const POOL_SIZE: int = 8
 
 var _clips: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
+var _skid_player: AudioStreamPlayer = null
 var _next_player_idx: int = 0
 
 
@@ -15,20 +16,45 @@ func _ready() -> void:
 		add_child(player)
 		_players.append(player)
 	_build_clips()
+	_skid_player = AudioStreamPlayer.new()
+	_skid_player.process_mode = Node.PROCESS_MODE_PAUSABLE
+	_skid_player.stream = _make_skid_loop(0.32)
+	add_child(_skid_player)
 
 
 func play(sound_name: String, pitch_scale: float = 1.0, volume_db_offset: float = 0.0) -> void:
-	if not SaveManager.sfx_enabled:
+	if not SaveManager.sfx_enabled or SaveManager.sfx_volume <= 0.001:
 		return
 	if not _clips.has(sound_name):
 		return
-	var player: AudioStreamPlayer = _players[_next_player_idx]
-	_next_player_idx = (_next_player_idx + 1) % POOL_SIZE
+	var player: AudioStreamPlayer = _pick_player()
 	player.stream = _clips[sound_name]
 	player.pitch_scale = maxf(pitch_scale, 0.25)
 	var base_db: float = linear_to_db(maxf(SaveManager.sfx_volume, 0.001))
 	player.volume_db = base_db + volume_db_offset
 	player.play()
+
+
+func _pick_player() -> AudioStreamPlayer:
+	for p in _players:
+		if not p.playing:
+			return p
+	var player: AudioStreamPlayer = _players[_next_player_idx]
+	_next_player_idx = (_next_player_idx + 1) % POOL_SIZE
+	return player
+
+
+func set_skid_active(active: bool, is_boosting: bool = false) -> void:
+	if _skid_player == null:
+		return
+	if not active or not SaveManager.sfx_enabled or SaveManager.sfx_volume <= 0.001:
+		if _skid_player.playing:
+			_skid_player.stop()
+		return
+	_skid_player.pitch_scale = 1.25 if is_boosting else 1.0
+	_skid_player.volume_db = linear_to_db(maxf(SaveManager.sfx_volume, 0.001)) - 13.0
+	if not _skid_player.playing:
+		_skid_player.play()
 
 
 func vibrate(duration_ms: int) -> void:
@@ -176,3 +202,25 @@ func _make_click(duration: float) -> AudioStreamWAV:
 		var env: float = 1.0 - t
 		_encode_quantized(bytes, i, _pulse(phase, 0.5) * env * 0.26)
 	return _wrap_wav(bytes)
+
+
+func _make_skid_loop(duration: float) -> AudioStreamWAV:
+	var count: int = int(duration * SAMPLE_RATE)
+	var bytes: PackedByteArray = PackedByteArray()
+	bytes.resize(count * 2)
+	var lfsr: int = 0x3C9A
+	var noise_val: float = 1.0
+	var smooth: float = 0.0
+	for i in count:
+		if i % 5 == 0:
+			var bit: int = ((lfsr >> 0) ^ (lfsr >> 1)) & 1
+			lfsr = (lfsr >> 1) | (bit << 14)
+			noise_val = 1.0 if (lfsr & 1) == 1 else -1.0
+		smooth = lerpf(smooth, noise_val, 0.35)
+		var grit: float = 0.8 + 0.2 * sin(TAU * float(i) / float(count) * 4.0)
+		_encode_quantized(bytes, i, smooth * grit * 0.22)
+	var stream: AudioStreamWAV = _wrap_wav(bytes)
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin = 0
+	stream.loop_end = count
+	return stream

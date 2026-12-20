@@ -5,12 +5,6 @@ var formation_offset: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
-	fuel_time = 10.0
-	speed = 500.0
-	turn_rate = 3.0
-	score_value = 75
-	missile_color = Color(0.851, 0.306, 0.157, 1.0)
-	threat_group = &"mini_missile"
 	time_passed = randf() * 10.0
 	super()
 
