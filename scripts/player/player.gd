@@ -1,38 +1,225 @@
 extends CharacterBody2D
 
-@onready var left_skid_particles = $LeftSkid
-@onready var right_skid_particles = $RightSkid
+const DriftTrailScript: GDScript = preload("res://scripts/effects/drift_trail.gd")
 
-var acceleration: float = 800.0 
-var max_speed: float = 400.0
-var steering_speed: float = 3.0
-var traction: float = 5.0 
+const ACCELERATION: float = 900.0
+const BASE_MAX_SPEED: float = 400.0
+const BOOST_MAX_SPEED: float = 540.0
+const BASE_STEERING_SPEED: float = 3.8
+const BOOST_STEERING_MULT: float = 1.25
+const BASE_GRIP: float = 4.2
+const BOOST_GRIP: float = 5.6
+const SKID_LATERAL_THRESHOLD: float = 65.0
+const SHIELD_SHOCKWAVE_RADIUS: float = 170.0
 
-# We deleted the friction variable entirely because we never stop!
+@onready var visuals: Node2D = $Visuals
+@onready var left_skid_particles: CPUParticles2D = $LeftSkid
+@onready var right_skid_particles: CPUParticles2D = $RightSkid
+@onready var game_camera: Camera2D = $Camera2D
+
+var effects_under_layer: Node2D = null
+var touch_steer_input: float = 0.0
+var analog_vector: Vector2 = Vector2.ZERO
+
+var is_active: bool = false
+var has_shield: bool = false
+var boost_timer: float = 0.0
+var invuln_timer: float = 0.0
+
+var _pulse_time: float = 0.0
+var _left_trail: Line2D = null
+var _right_trail: Line2D = null
+var _is_skidding: bool = false
+var _boost_duration: float = 4.2
+
+
+func _ready() -> void:
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	left_skid_particles.emitting = false
+	right_skid_particles.emitting = false
+	_sync_visuals()
+
 
 func _physics_process(delta: float) -> void:
-	var turn = Input.get_axis("ui_left", "ui_right")
+	_pulse_time += delta
+	if not is_active:
+		velocity = Vector2.ZERO
+		left_skid_particles.emitting = false
+		right_skid_particles.emitting = false
+		_detach_trails()
+		_sync_visuals()
+		return
 
-	# 1. Steering (always active now)
-	rotation += turn * steering_speed * delta
+	if boost_timer > 0.0:
+		boost_timer = maxf(boost_timer - delta, 0.0)
+	if invuln_timer > 0.0:
+		invuln_timer = maxf(invuln_timer - delta, 0.0)
 
-	# 2. Constant Forward Acceleration
-	var forward_direction = transform.x
-	velocity += forward_direction * acceleration * delta
-	velocity = velocity.limit_length(max_speed)
+	var boosting: bool = boost_timer > 0.0
+	var max_spd: float = BOOST_MAX_SPEED if boosting else BASE_MAX_SPEED
+	var steer_spd: float = BASE_STEERING_SPEED * (BOOST_STEERING_MULT if boosting else 1.0)
+	var grip: float = BOOST_GRIP if boosting else BASE_GRIP
 
-	# --- Drifting & Traction ---
-	var current_speed = velocity.length()
+	rotation += _compute_turn_input() * steer_spd * delta
 
-	if velocity.dot(forward_direction) < 0:
-		current_speed = -current_speed
-
-	var intended_velocity = forward_direction * current_speed
-	velocity = velocity.lerp(intended_velocity, traction * delta)
-
-	# --- Visuals ---
-	var is_skidding = abs(turn) > 0.1 and current_speed > 100
-	left_skid_particles.emitting = is_skidding
-	right_skid_particles.emitting = is_skidding
-
+	var forward: Vector2 = transform.x
+	var right: Vector2 = transform.y
+	var forward_speed: float = minf(maxf(velocity.dot(forward), 0.0) + ACCELERATION * delta, max_spd)
+	var lateral_speed: float = velocity.dot(right) * exp(-grip * delta)
+	velocity = (forward * forward_speed + right * lateral_speed).limit_length(max_spd)
 	move_and_slide()
+
+	if get_slide_collision_count() > 0:
+		handle_hazard_hit("OBSTACLE", get_slide_collision(0).get_normal())
+		if not is_active:
+			return
+
+	_update_drift_effects(absf(lateral_speed) > SKID_LATERAL_THRESHOLD)
+	_sync_visuals()
+
+
+func _sync_visuals() -> void:
+	if visuals != null and visuals.has_method("update_state"):
+		visuals.call("update_state", is_active, has_shield, boost_timer, get_boost_ratio(), invuln_timer, _pulse_time)
+
+
+func _compute_turn_input() -> float:
+	var key_turn: float = Input.get_axis("steer_left", "steer_right")
+	if absf(key_turn) > 0.01:
+		return clampf(key_turn, -1.0, 1.0)
+	if SaveManager.control_mode == SaveManager.CONTROL_ANALOG_STICK:
+		if analog_vector.length() > 0.15:
+			return clampf(wrapf(analog_vector.angle() - rotation, -PI, PI) / 0.6, -1.0, 1.0)
+		return 0.0
+	return clampf(touch_steer_input, -1.0, 1.0)
+
+
+func _update_drift_effects(should_skid: bool) -> void:
+	left_skid_particles.emitting = should_skid
+	right_skid_particles.emitting = should_skid
+	if should_skid and effects_under_layer != null:
+		if not _is_skidding or _left_trail == null or _right_trail == null:
+			_start_trails()
+		if _left_trail != null and _right_trail != null:
+			_left_trail.append_world_point(to_global(Vector2(-15.0, -7.5)))
+			_right_trail.append_world_point(to_global(Vector2(-15.0, 7.5)))
+	elif _is_skidding:
+		_detach_trails()
+	_is_skidding = should_skid
+
+
+func _start_trails() -> void:
+	_detach_trails()
+	if effects_under_layer == null:
+		return
+	_left_trail = DriftTrailScript.new() as Line2D
+	_right_trail = DriftTrailScript.new() as Line2D
+	var trail_col: Color = Color(1.0, 0.82, 0.22, 0.55) if boost_timer > 0.0 else Color(0.12, 0.92, 1.0, 0.42)
+	_left_trail.default_color = trail_col
+	_right_trail.default_color = trail_col
+	effects_under_layer.add_child(_left_trail)
+	effects_under_layer.add_child(_right_trail)
+
+
+func _detach_trails() -> void:
+	if is_instance_valid(_left_trail):
+		_left_trail.call("finish_and_fade")
+	if is_instance_valid(_right_trail):
+		_right_trail.call("finish_and_fade")
+	_left_trail = null
+	_right_trail = null
+	_is_skidding = false
+
+
+func grant_shield() -> bool:
+	if has_shield:
+		return false
+	has_shield = true
+	_sync_visuals()
+	return true
+
+
+func grant_boost(duration: float = 4.2) -> void:
+	_boost_duration = maxf(duration, 1.0)
+	boost_timer = _boost_duration
+	_sync_visuals()
+
+
+func is_boosting() -> bool:
+	return boost_timer > 0.0
+
+
+func get_boost_ratio() -> float:
+	return clampf(boost_timer / _boost_duration, 0.0, 1.0) if _boost_duration > 0.0 else 0.0
+
+
+func handle_hazard_hit(cause: String, bounce_normal: Vector2 = Vector2.ZERO) -> void:
+	if not is_active:
+		return
+	if invuln_timer > 0.0:
+		if bounce_normal != Vector2.ZERO:
+			var push_dir: Vector2 = bounce_normal.normalized()
+			velocity = velocity.slide(bounce_normal) + push_dir * BASE_MAX_SPEED * 0.45
+			global_position += push_dir * 6.0
+		return
+
+	if has_shield:
+		has_shield = false
+		invuln_timer = 1.25
+		if bounce_normal != Vector2.ZERO:
+			var push_dir: Vector2 = bounce_normal.normalized()
+			velocity = push_dir * BASE_MAX_SPEED * 0.85
+			global_position += push_dir * 8.0
+		_clear_nearby_missiles(SHIELD_SHOCKWAVE_RADIUS)
+		GameEvents.shield_broken.emit(global_position)
+		GameEvents.camera_shake_requested.emit(0.45)
+		AudioManager.play("shield_break")
+		AudioManager.vibrate(45)
+		_sync_visuals()
+		return
+
+	is_active = false
+	velocity = Vector2.ZERO
+	left_skid_particles.emitting = false
+	right_skid_particles.emitting = false
+	_detach_trails()
+	visible = false
+	GameEvents.player_died.emit(cause)
+
+
+func _clear_nearby_missiles(radius: float) -> void:
+	var groups: Array[String] = ["missile", "mini_missile", "barrage_missile"]
+	for group_name in groups:
+		for node in get_tree().get_nodes_in_group(group_name):
+			if node is BaseMissile and is_instance_valid(node):
+				var missile: BaseMissile = node as BaseMissile
+				if missile.global_position.distance_to(global_position) <= radius:
+					missile.detonate_by_emp()
+
+
+func reset_for_run(start_pos: Vector2, start_rotation: float = -PI / 2.0) -> void:
+	_reset_common(start_pos, start_rotation, true)
+	velocity = transform.x * 240.0
+
+
+func stop_and_idle(start_pos: Vector2) -> void:
+	_reset_common(start_pos, -PI / 2.0, false)
+	velocity = Vector2.ZERO
+
+
+func _reset_common(start_pos: Vector2, start_rotation: float, active_flag: bool) -> void:
+	_detach_trails()
+	global_position = start_pos
+	rotation = start_rotation
+	touch_steer_input = 0.0
+	analog_vector = Vector2.ZERO
+	has_shield = false
+	boost_timer = 0.0
+	invuln_timer = 0.0
+	is_active = active_flag
+	visible = true
+	left_skid_particles.emitting = false
+	right_skid_particles.emitting = false
+	if game_camera != null and game_camera.has_method("reset_camera"):
+		game_camera.call("reset_camera", start_pos)
+	_sync_visuals()

@@ -1,10 +1,11 @@
 [gd_scene format=3 uid="uid://d1twmb55gmwo4"]
 
 [ext_resource type="PackedScene" uid="uid://cy1x5ykxq4b36" path="res://scenes/missiles/missile.tscn" id="1_8pj5d"]
-[ext_resource type="Script" uid="uid://kmxythgwjy64" path="res://scripts/missiles/missile_v_2.gd" id="2_v4dco"]
 
 [node name="MissileV2" unique_id=517962956 instance=ExtResource("1_8pj5d")]
-script = ExtResource("2_v4dco")
-
-[node name="ColorRect" parent="." index="0" unique_id=2041882144]
-color = Color(0.2775093, 0.22421935, 1, 1)
+missile_name = "V2 Interceptor"
+speed = 475.0
+turn_rate = 3.1
+fuel_time = 20.0
+missile_color = Color(0.24, 0.55, 1, 1)
+score_value = 150

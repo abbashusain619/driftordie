@@ -1,0 +1,253 @@
+extends Node2D
+
+enum GameState { MENU, PLAYING, PAUSED, GAME_OVER }
+
+@onready var neon_grid: ColorRect = $BackgroundLayer/NeonGrid
+@onready var effects_under_layer: Node2D = $GameplayRoot/EffectsUnderLayer
+@onready var obstacle_manager: Node2D = $GameplayRoot/ObstacleManager
+@onready var pickup_manager: Node2D = $GameplayRoot/PickupManager
+@onready var missiles_root: Node2D = $GameplayRoot/MissilesRoot
+@onready var player: CharacterBody2D = $GameplayRoot/Player
+@onready var effects_over_layer: Node2D = $GameplayRoot/EffectsOverLayer
+@onready var game_director: Node = $GameplayRoot/GameDirector
+@onready var offscreen_indicators: Control = $UILayer/OffscreenIndicators
+@onready var touch_steer_overlay: Control = $UILayer/TouchSteerOverlay
+@onready var analog_stick: Control = $UILayer/AnalogStick
+@onready var hud: Control = $UILayer/HUD
+@onready var main_menu: Control = $UILayer/MainMenu
+@onready var pause_menu: Control = $UILayer/PauseMenu
+@onready var game_over: Control = $UILayer/GameOver
+@onready var settings_panel: Control = $UILayer/SettingsPanel
+
+var _state: GameState = GameState.MENU
+var _settings_return_state: GameState = GameState.MENU
+var _grid_material: ShaderMaterial = null
+var _score: ScoreTracker = ScoreTracker.new()
+var _effects: EffectsSpawner = null
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_grid_material = neon_grid.material as ShaderMaterial
+	_effects = EffectsSpawner.new(effects_under_layer, effects_over_layer)
+	player.effects_under_layer = effects_under_layer
+	obstacle_manager.target = player
+	pickup_manager.player = player
+	pickup_manager.obstacle_manager = obstacle_manager
+	game_director.player = player
+	game_director.missiles_root = missiles_root
+	game_director.obstacle_manager = obstacle_manager
+	_connect_signals()
+	_return_to_menu()
+
+func _connect_signals() -> void:
+	GameEvents.player_died.connect(_on_player_died)
+	GameEvents.missile_destroyed.connect(_on_missile_destroyed)
+	GameEvents.missile_collision_kill.connect(_on_missile_collision_kill)
+	GameEvents.pickup_collected.connect(_on_pickup_collected)
+	GameEvents.emp_triggered.connect(_effects.play_emp_feedback)
+	GameEvents.shield_broken.connect(_on_shield_broken)
+	GameEvents.phase_changed.connect(_on_phase_changed)
+	GameEvents.control_mode_changed.connect(_on_control_mode_changed)
+	main_menu.play_pressed.connect(_start_new_run)
+	main_menu.toggle_controls_pressed.connect(_on_toggle_controls)
+	main_menu.settings_pressed.connect(func() -> void: _open_settings(GameState.MENU))
+	hud.pause_pressed.connect(_pause_game)
+	pause_menu.resume_pressed.connect(_resume_game)
+	pause_menu.settings_pressed.connect(func() -> void: _open_settings(GameState.PAUSED))
+	pause_menu.restart_pressed.connect(_start_new_run)
+	pause_menu.main_menu_pressed.connect(_return_to_menu)
+	game_over.retry_pressed.connect(_start_new_run)
+	game_over.main_menu_pressed.connect(_return_to_menu)
+	settings_panel.closed.connect(_close_settings)
+
+func _process(_delta: float) -> void:
+	if _grid_material == null:
+		return
+	var cam: Camera2D = get_viewport().get_camera_2d()
+	if cam != null:
+		_grid_material.set_shader_parameter("camera_pos", cam.get_screen_center_position())
+		_grid_material.set_shader_parameter("camera_zoom", cam.zoom.x)
+	_grid_material.set_shader_parameter("viewport_size", get_viewport().get_visible_rect().size)
+	_grid_material.set_shader_parameter("time_tint", clampf(float(game_director.get("survival_time")) / 95.0, 0.0, 1.0))
+
+func _physics_process(delta: float) -> void:
+	if _state != GameState.PLAYING:
+		return
+	player.touch_steer_input = float(touch_steer_overlay.get("steer_axis"))
+	player.analog_vector = analog_stick.get("pos_vector")
+	var tick: Dictionary = _score.tick(delta, bool(player.call("is_boosting")))
+	if bool(tick["score_changed"]):
+		var score_int: int = int(tick["score"])
+		var best: int = maxi(SaveManager.high_score, score_int)
+		GameEvents.score_changed.emit(score_int, best)
+		hud.call("set_score", score_int, best)
+	if bool(tick["combo_active"]):
+		GameEvents.combo_changed.emit(int(tick["combo"]), float(tick["combo_ratio"]))
+		hud.call("set_combo", int(tick["combo"]), float(tick["combo_ratio"]))
+	else:
+		hud.call("set_combo", 1, 0.0)
+	hud.call("set_survival_time", float(game_director.get("survival_time")))
+	hud.call("set_status", bool(player.get("has_shield")), float(player.get("boost_timer")))
+
+func _set_panels(show_hud: bool, show_menu: bool, show_pause: bool, show_over: bool, show_settings: bool) -> void:
+	hud.visible = show_hud
+	main_menu.visible = show_menu
+	pause_menu.visible = show_pause
+	game_over.visible = show_over
+	settings_panel.visible = show_settings
+
+func _start_new_run() -> void:
+	get_tree().paused = false
+	_state = GameState.PLAYING
+	_score.reset()
+	_effects.clear_all()
+	obstacle_manager.call("reset", randi())
+	player.call("reset_for_run", Vector2.ZERO, -PI * 0.5)
+	pickup_manager.call("reset_for_run")
+	game_director.call("reset_for_run")
+	_apply_control_visibility()
+	touch_steer_overlay.call("reset_input")
+	touch_steer_overlay.call("start_run_hint")
+	analog_stick.call("reset_stick")
+	offscreen_indicators.visible = true
+	hud.call("set_score", 0, SaveManager.high_score)
+	hud.call("set_combo", 1, 0.0)
+	hud.call("set_survival_time", 0.0)
+	hud.call("set_status", false, 0.0)
+	_set_panels(true, false, false, false, false)
+	GameEvents.run_started.emit()
+
+func _return_to_menu() -> void:
+	get_tree().paused = false
+	_state = GameState.MENU
+	game_director.call("stop")
+	game_director.call("clear_missiles")
+	pickup_manager.call("stop")
+	pickup_manager.call("clear_all")
+	_effects.clear_all()
+	obstacle_manager.call("reset", 1337)
+	player.call("stop_and_idle", Vector2.ZERO)
+	_hide_gameplay_inputs()
+	main_menu.call("refresh_stats")
+	_set_panels(false, true, false, false, false)
+
+func _hide_gameplay_inputs(hide_indicators: bool = true) -> void:
+	touch_steer_overlay.is_enabled = false
+	touch_steer_overlay.call("reset_input")
+	touch_steer_overlay.visible = false
+	analog_stick.call("reset_stick")
+	analog_stick.visible = false
+	if hide_indicators:
+		offscreen_indicators.visible = false
+
+func _pause_game() -> void:
+	if _state != GameState.PLAYING:
+		return
+	_state = GameState.PAUSED
+	get_tree().paused = true
+	_hide_gameplay_inputs(false)
+	pause_menu.visible = true
+
+func _resume_game() -> void:
+	if _state != GameState.PAUSED:
+		return
+	_state = GameState.PLAYING
+	get_tree().paused = false
+	_set_panels(true, false, false, false, false)
+	_apply_control_visibility()
+
+func _open_settings(return_state: GameState) -> void:
+	_settings_return_state = return_state
+	main_menu.visible = false
+	pause_menu.visible = false
+	settings_panel.call("open_panel")
+
+func _close_settings() -> void:
+	settings_panel.visible = false
+	if _settings_return_state == GameState.PAUSED:
+		pause_menu.visible = true
+	else:
+		main_menu.call("refresh_stats")
+		main_menu.visible = true
+
+func _on_toggle_controls() -> void:
+	var use_stick: bool = SaveManager.control_mode == SaveManager.CONTROL_TOUCH_HALVES
+	SaveManager.set_control_mode(SaveManager.CONTROL_ANALOG_STICK if use_stick else SaveManager.CONTROL_TOUCH_HALVES)
+	main_menu.call("refresh_stats")
+
+func _on_control_mode_changed(_mode: String) -> void:
+	if _state == GameState.PLAYING:
+		_apply_control_visibility()
+
+func _on_shield_broken(pos: Vector2) -> void:
+	_effects.spawn_explosion(pos, UIThemeHelper.COL_CYAN, 110.0, 0.45)
+
+func _on_phase_changed(phase_name: String) -> void:
+	if _state == GameState.PLAYING:
+		hud.call("show_phase_toast", phase_name)
+
+func _apply_control_visibility() -> void:
+	var use_stick: bool = SaveManager.control_mode == SaveManager.CONTROL_ANALOG_STICK
+	analog_stick.visible = use_stick
+	touch_steer_overlay.visible = not use_stick
+	touch_steer_overlay.is_enabled = not use_stick
+	if use_stick:
+		touch_steer_overlay.call("reset_input")
+	else:
+		analog_stick.call("reset_stick")
+
+func _on_missile_collision_kill(pos: Vector2, color: Color, base_points: int) -> void:
+	var pts: int = _score.record_combo_kill(base_points)
+	var label_txt: String = "+%d x%d!" % [pts, _score.combo] if _score.combo > 1 else "+%d" % pts
+	_effects.play_kill_feedback(pos, color, label_txt, UIThemeHelper.COL_GOLD, 74.0, 0.44, 24, _score.combo, 0.32, 25, 0.95, 0.08)
+
+func _on_missile_destroyed(pos: Vector2, color: Color, cause: String, base_points: int) -> void:
+	if cause == "obstacle":
+		var pts: int = _score.record_combo_kill(base_points)
+		_effects.play_kill_feedback(pos, color, "BAIT +%d" % pts, UIThemeHelper.COL_GREEN, 52.0, 0.36, 22, _score.combo, 0.24, 22, 1.0, 0.06)
+		return
+	_effects.spawn_explosion(pos, color, 52.0, 0.36)
+	if cause == "emp":
+		var pts: int = _score.record_flat_kill(base_points)
+		_effects.spawn_floating_text(pos, "+%d" % pts, UIThemeHelper.COL_VIOLET, 20)
+		AudioManager.play("explosion", 1.25, -8.0)
+
+func _on_pickup_collected(pos: Vector2, pickup_type: int, label_txt: String, color: Color) -> void:
+	if pickup_type == 0 and label_txt.contains("+250"):
+		_score.add_bonus(250)
+	_effects.play_pickup_feedback(pos, label_txt, color)
+
+func _on_player_died(cause: String) -> void:
+	if _state != GameState.PLAYING:
+		return
+	_state = GameState.GAME_OVER
+	game_director.call("stop")
+	pickup_manager.call("stop")
+	_hide_gameplay_inputs()
+	_effects.play_death_feedback(player.global_position)
+	var final_score: int = _score.get_score()
+	var survival_time: float = float(game_director.get("survival_time"))
+	var is_new_best: bool = SaveManager.record_run(final_score, survival_time, _score.kills, _score.max_combo)
+	game_over.call("show_results", cause, final_score, SaveManager.high_score, survival_time, _score.kills, _score.max_combo, is_new_best)
+	_set_panels(false, false, false, true, false)
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause_game"):
+		_handle_back_or_pause(false)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if _state == GameState.PLAYING:
+			_pause_game()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_handle_back_or_pause(true)
+
+func _handle_back_or_pause(allow_menu_exit: bool) -> void:
+	if settings_panel.visible:
+		_close_settings()
+	elif _state == GameState.PLAYING:
+		_pause_game()
+	elif _state == GameState.PAUSED:
+		_resume_game()
+	elif allow_menu_exit and _state == GameState.GAME_OVER:
+		_return_to_menu()

@@ -5,6 +5,9 @@
 
 [node name="MissileSwerver" unique_id=517962956 instance=ExtResource("1_h30fg")]
 script = ExtResource("2_q7gxw")
-
-[node name="ColorRect" parent="." index="0" unique_id=2041882144]
-color = Color(0.49402636, 0.1616157, 0.99999994, 1)
+missile_name = "Swerver"
+speed = 460.0
+turn_rate = 2.9
+fuel_time = 19.0
+missile_color = Color(0.76, 0.36, 1, 1)
+score_value = 180

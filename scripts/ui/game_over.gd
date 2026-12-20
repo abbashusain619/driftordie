@@ -1,0 +1,123 @@
+extends Control
+
+signal retry_pressed()
+signal main_menu_pressed()
+
+var _cause_lbl: Label = null
+var _new_best_lbl: Label = null
+var _score_val: Label = null
+var _best_val: Label = null
+var _time_val: Label = null
+var _kills_val: Label = null
+var _combo_val: Label = null
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_build_ui()
+
+
+func _build_ui() -> void:
+	var dim: ColorRect = ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.03, 0.01, 0.04, 0.78)
+	add_child(dim)
+
+	var center: CenterContainer = CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+
+	var card: PanelContainer = PanelContainer.new()
+	card.custom_minimum_size = Vector2(390.0, 0.0)
+	card.add_theme_stylebox_override("panel", UIThemeHelper.make_panel(UIThemeHelper.COL_MAGENTA, 0.94, 20, 2))
+	center.add_child(card)
+
+	var box: VBoxContainer = VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	card.add_child(box)
+
+	var title: Label = Label.new()
+	title.text = "WRECKED"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIThemeHelper.style_label(title, 38, UIThemeHelper.COL_MAGENTA, 5)
+	box.add_child(title)
+
+	_cause_lbl = Label.new()
+	_cause_lbl.text = "HIT BY MISSILE"
+	_cause_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIThemeHelper.style_label(_cause_lbl, 14, UIThemeHelper.COL_MUTED)
+	box.add_child(_cause_lbl)
+
+	_new_best_lbl = Label.new()
+	_new_best_lbl.text = "NEW HIGH SCORE!"
+	_new_best_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_new_best_lbl.visible = false
+	UIThemeHelper.style_label(_new_best_lbl, 18, UIThemeHelper.COL_GOLD, 3)
+	box.add_child(_new_best_lbl)
+
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 10)
+	box.add_child(grid)
+
+	_score_val = _add_stat_row(grid, "SCORE", UIThemeHelper.COL_TEXT)
+	_best_val = _add_stat_row(grid, "BEST", UIThemeHelper.COL_GOLD)
+	_time_val = _add_stat_row(grid, "TIME", UIThemeHelper.COL_CYAN)
+	_kills_val = _add_stat_row(grid, "MISSILES DESTROYED", UIThemeHelper.COL_GREEN)
+	_combo_val = _add_stat_row(grid, "BEST COMBO", UIThemeHelper.COL_VIOLET)
+
+	var spacer: Control = Control.new()
+	spacer.custom_minimum_size.y = 8.0
+	box.add_child(spacer)
+
+	var retry_btn: Button = Button.new()
+	retry_btn.text = "PLAY AGAIN"
+	UIThemeHelper.style_button(retry_btn, UIThemeHelper.COL_CYAN, 22, 62.0, true)
+	retry_btn.pressed.connect(func() -> void:
+		AudioManager.play("ui_click")
+		retry_pressed.emit()
+	)
+	box.add_child(retry_btn)
+
+	var menu_btn: Button = Button.new()
+	menu_btn.text = "MAIN MENU"
+	UIThemeHelper.style_button(menu_btn, UIThemeHelper.COL_MUTED, 18, 56.0, false)
+	menu_btn.pressed.connect(func() -> void:
+		AudioManager.play("ui_click")
+		main_menu_pressed.emit()
+	)
+	box.add_child(menu_btn)
+
+
+func _add_stat_row(grid: GridContainer, label_text: String, val_color: Color) -> Label:
+	var k: Label = Label.new()
+	k.text = label_text
+	k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIThemeHelper.style_label(k, 14, UIThemeHelper.COL_MUTED)
+	grid.add_child(k)
+
+	var v: Label = Label.new()
+	v.text = "0"
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UIThemeHelper.style_label(v, 18, val_color)
+	grid.add_child(v)
+	return v
+
+
+func show_results(cause: String, score: int, best_score: int, survival_time: float, kills: int, max_combo: int, is_new_best: bool) -> void:
+	if _cause_lbl != null:
+		_cause_lbl.text = "CAUSE: %s" % cause
+	if _new_best_lbl != null:
+		_new_best_lbl.visible = is_new_best
+	if _score_val != null:
+		_score_val.text = str(score)
+	if _best_val != null:
+		_best_val.text = str(best_score)
+	if _time_val != null:
+		_time_val.text = UIThemeHelper.format_time(survival_time)
+	if _kills_val != null:
+		_kills_val.text = str(kills)
+	if _combo_val != null:
+		_combo_val.text = "x%d" % max_combo
