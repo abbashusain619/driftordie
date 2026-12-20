@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://c5kbvtknlls14"]
+
+[ext_resource type="PackedScene" uid="uid://cy1x5ykxq4b36" path="res://scenes/missiles/missile.tscn" id="1_700wo"]
+[ext_resource type="Script" uid="uid://bkt8tl0w7l3lr" path="res://scripts/missiles/missile_speed_demon.gd" id="2_p2ie8"]
+
+[node name="MissileSpeedDemon" unique_id=517962956 instance=ExtResource("1_700wo")]
+script = ExtResource("2_p2ie8")
+
+[node name="ColorRect" parent="." index="0" unique_id=2041882144]
+color = Color(0.91217357, 0.92674774, 0.29335424, 1)

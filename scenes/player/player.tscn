@@ -1,0 +1,44 @@
+[gd_scene format=3 uid="uid://dfxyrkj2dst8n"]
+
+[ext_resource type="Script" uid="uid://b2hmsvpu00lkt" path="res://scripts/player/player.gd" id="1_8afob"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_cfm7u"]
+size = Vector2(40, 20)
+
+[node name="Player" type="CharacterBody2D" unique_id=1075093035 groups=["player"]]
+script = ExtResource("1_8afob")
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=1593437168]
+offset_left = -20.0
+offset_top = -10.0
+offset_right = 20.0
+offset_bottom = 10.0
+color = Color(5.390644e-06, 0.88584685, 0.8867004, 1)
+metadata/_edit_use_anchors_ = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=744030379]
+shape = SubResource("RectangleShape2D_cfm7u")
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=487238635]
+
+[node name="LeftSkid" type="CPUParticles2D" parent="." unique_id=865516204]
+position = Vector2(-20, -7)
+emitting = false
+amount = 200
+lifetime = 2.0
+emission_shape = 1
+emission_sphere_radius = 3.0
+gravity = Vector2(0, 0)
+color = Color(0.12720087, 0.10775275, 0.12744084, 1)
+
+[node name="RightSkid" type="CPUParticles2D" parent="." unique_id=1783855761]
+position = Vector2(-20, 7)
+emitting = false
+amount = 200
+lifetime = 2.0
+emission_shape = 1
+emission_sphere_radius = 3.0
+gravity = Vector2(0, 0)
+color = Color(0.1254902, 0.105882354, 0.1254902, 1)
+
+[node name="MobileControls" type="CanvasLayer" parent="." unique_id=596067940]

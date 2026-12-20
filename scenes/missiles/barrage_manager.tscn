@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://cfy175xl24gcq"]
+
+[ext_resource type="Script" uid="uid://dw7413554o1iq" path="res://scripts/missiles/barrage_manager.gd" id="1_1qmgn"]
+[ext_resource type="PackedScene" uid="uid://wnjop1d1cljl" path="res://scenes/missiles/missile_barrage.tscn" id="2_545ru"]
+
+[node name="BarrageManager" type="Node2D" unique_id=1680420351 groups=["missile"]]
+script = ExtResource("1_1qmgn")
+
+[node name="MissileBarrage" parent="." unique_id=517962956 instance=ExtResource("2_545ru")]
+
+[node name="MissileBarrage2" parent="." unique_id=410956556 instance=ExtResource("2_545ru")]
+
+[node name="MissileBarrage3" parent="." unique_id=737423272 instance=ExtResource("2_545ru")]
+
+[node name="MissileBarrage4" parent="." unique_id=106172916 instance=ExtResource("2_545ru")]
+
+[node name="MissileBarrage5" parent="." unique_id=765291094 instance=ExtResource("2_545ru")]

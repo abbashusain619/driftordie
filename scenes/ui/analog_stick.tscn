@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://dyydximpdnlw0"]
+
+[ext_resource type="Script" uid="uid://lowvhkhjig36" path="res://scripts/components/analog_stick.gd" id="1_c0atb"]
+
+[node name="AnalogStick" type="Control" unique_id=274835985]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = -1002.0
+offset_bottom = -498.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_c0atb")

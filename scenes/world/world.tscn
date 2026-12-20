@@ -1,0 +1,29 @@
+[gd_scene format=3 uid="uid://dbxx67bdu4kle"]
+
+[ext_resource type="Script" uid="uid://bqgd2fr6eu4w5" path="res://scenes/world/world.gd" id="1_6m72w"]
+[ext_resource type="PackedScene" uid="uid://dfxyrkj2dst8n" path="res://scenes/player/player.tscn" id="1_dphjl"]
+[ext_resource type="Texture2D" uid="uid://b6ijhlf5d6pf7" path="res://icon.svg" id="1_sl2e5"]
+[ext_resource type="PackedScene" uid="uid://cy1x5ykxq4b36" path="res://scenes/missiles/missile.tscn" id="3_1fp7r"]
+
+[node name="World" type="Node2D" unique_id=1462395266]
+script = ExtResource("1_6m72w")
+
+[node name="TextureRect" type="TextureRect" parent="." unique_id=23188838]
+modulate = Color(0.2999251, 0.24103427, 0.21938232, 1)
+offset_left = -1442.0
+offset_top = -1395.0
+offset_right = 2558.0
+offset_bottom = 2605.0
+texture = ExtResource("1_sl2e5")
+stretch_mode = 1
+
+[node name="Player" parent="." unique_id=1075093035 instance=ExtResource("1_dphjl")]
+position = Vector2(550, 350)
+
+[node name="Timer" type="Timer" parent="." unique_id=1434726224]
+wait_time = 2.0
+
+[node name="Missile" parent="." unique_id=517962956 instance=ExtResource("3_1fp7r")]
+position = Vector2(116, 133)
+
+[connection signal="timeout" from="Timer" to="." method="_on_timer_timeout"]

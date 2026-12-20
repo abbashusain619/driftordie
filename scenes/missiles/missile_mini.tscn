@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://5nvp67myun81"]
+
+[ext_resource type="PackedScene" uid="uid://cy1x5ykxq4b36" path="res://scenes/missiles/missile.tscn" id="1_5b0hf"]
+[ext_resource type="Script" uid="uid://diwjyrtg4cl1j" path="res://scripts/missiles/missile_mini.gd" id="2_isg8u"]
+
+[node name="MissileMini" unique_id=517962956 instance=ExtResource("1_5b0hf")]
+scale = Vector2(0.5, 0.5)
+script = ExtResource("2_isg8u")
+
+[node name="ColorRect" parent="." index="0" unique_id=2041882144]
+metadata/_edit_use_anchors_ = true

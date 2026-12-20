@@ -1,0 +1,31 @@
+[gd_scene format=3 uid="uid://cy1x5ykxq4b36"]
+
+[ext_resource type="Script" uid="uid://bea8l0526gyqf" path="res://scripts/missiles/missile.gd" id="1_w74w3"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_cfm7u"]
+size = Vector2(20, 10)
+
+[node name="Missile" type="Area2D" unique_id=517962956 groups=["missile"]]
+script = ExtResource("1_w74w3")
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=2041882144]
+offset_right = 20.0
+offset_bottom = 10.0
+color = Color(0.7609406, 0.026108574, 0.10398757, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=455460436]
+position = Vector2(10, 5)
+shape = SubResource("RectangleShape2D_cfm7u")
+
+[node name="CPUParticles2D" type="CPUParticles2D" parent="." unique_id=1176908460]
+position = Vector2(0, 5)
+amount = 100
+gravity = Vector2(0, 0)
+
+[node name="FuelTimer" type="Timer" parent="." unique_id=228800720]
+wait_time = 15.0
+one_shot = true
+
+[connection signal="area_entered" from="." to="." method="_on_area_entered"]
+[connection signal="body_entered" from="." to="." method="_on_body_entered"]
+[connection signal="timeout" from="FuelTimer" to="." method="_on_fuel_timer_timeout"]

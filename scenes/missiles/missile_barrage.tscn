@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://wnjop1d1cljl"]
+
+[ext_resource type="PackedScene" uid="uid://cy1x5ykxq4b36" path="res://scenes/missiles/missile.tscn" id="1_4x6j7"]
+[ext_resource type="Script" uid="uid://b2wfnn60hdly6" path="res://scripts/missiles/missile_barrage.gd" id="2_qqoec"]
+
+[node name="MissileBarrage" unique_id=517962956 instance=ExtResource("1_4x6j7")]
+script = ExtResource("2_qqoec")

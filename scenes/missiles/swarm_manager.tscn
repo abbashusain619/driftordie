@@ -1,0 +1,20 @@
+[gd_scene format=3 uid="uid://drlncdcr8sl7"]
+
+[ext_resource type="Script" uid="uid://bwabr837jy178" path="res://scripts/missiles/swarm_manager.gd" id="1_cf2rt"]
+[ext_resource type="PackedScene" uid="uid://5nvp67myun81" path="res://scenes/missiles/missile_mini.tscn" id="2_twcrq"]
+
+[node name="SwarmManager" type="Node2D" unique_id=1068660654 groups=["missile"]]
+position = Vector2(1, 0)
+script = ExtResource("1_cf2rt")
+
+[node name="MissileMini" parent="." unique_id=517962956 instance=ExtResource("2_twcrq")]
+position = Vector2(57, 17)
+
+[node name="MissileMini2" parent="." unique_id=1238038104 instance=ExtResource("2_twcrq")]
+position = Vector2(30, 35)
+
+[node name="MissileMini3" parent="." unique_id=2138285961 instance=ExtResource("2_twcrq")]
+position = Vector2(28, 2)
+
+[node name="MissileMini4" parent="." unique_id=1771082025 instance=ExtResource("2_twcrq")]
+position = Vector2(7, 16)

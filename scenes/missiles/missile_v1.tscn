@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://1gcciv1yelj5"]
+
+[ext_resource type="PackedScene" uid="uid://cy1x5ykxq4b36" path="res://scenes/missiles/missile.tscn" id="1_kiw52"]
+[ext_resource type="Script" uid="uid://b3otfinom32ej" path="res://scripts/missiles/missile_v_1.gd" id="2_rq8ys"]
+
+[node name="MissileV1" unique_id=517962956 instance=ExtResource("1_kiw52")]
+script = ExtResource("2_rq8ys")
+
+[node name="ColorRect" parent="." index="0" unique_id=2041882144]
+color = Color(0.05389168, 0.48441082, 0.25839725, 1)
