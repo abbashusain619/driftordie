@@ -20,6 +20,12 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var parent_body: CharacterBody2D = get_parent() as CharacterBody2D
+	if parent_body != null and parent_body.get("is_attract_mode") == true:
+		_current_look = Vector2.ZERO
+		_target_look = Vector2.ZERO
+		_trauma = 0.0
+		offset = -parent_body.global_position
+		return
 	if parent_body != null and parent_body.get("is_active") == true:
 		_target_look = (parent_body.velocity * LOOK_AHEAD_FACTOR).limit_length(MAX_LOOK_AHEAD)
 	else:

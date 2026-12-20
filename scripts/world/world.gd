@@ -126,7 +126,7 @@ func _return_to_menu() -> void:
 	pickup_manager.call("clear_all")
 	_effects.clear_all()
 	obstacle_manager.call("reset", 1337)
-	player.call("stop_and_idle", Vector2.ZERO)
+	player.call("start_attract_demo")
 	_hide_gameplay_inputs()
 	main_menu.call("refresh_stats")
 	_set_panels(false, true, false, false, false)

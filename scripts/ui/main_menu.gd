@@ -5,120 +5,187 @@ signal toggle_controls_pressed()
 signal settings_pressed()
 
 const RetroLogoScript: GDScript = preload("res://scripts/ui/retro_logo.gd")
+const BLINK_INTERVAL: float = 0.45
 
 var _best_score_lbl: Label = null
 var _best_time_lbl: Label = null
+var _career_lbl: Label = null
+var _play_btn: Button = null
 var _controls_btn: Button = null
+var _blink_timer: float = 0.0
+var _blink_on: bool = true
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
 	refresh_stats()
 
 
+func _process(delta: float) -> void:
+	if not visible or _play_btn == null:
+		return
+	_blink_timer += delta
+	if _blink_timer >= BLINK_INTERVAL:
+		_blink_timer = 0.0
+		_blink_on = not _blink_on
+		_play_btn.text = "> START <" if _blink_on else "  START  "
+
+
 func _build_ui() -> void:
-	var dim: ColorRect = ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.106, 0.078, 0.071, 0.42)
-	add_child(dim)
-
-	var margin: MarginContainer = MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 28)
-	margin.add_theme_constant_override("margin_right", 28)
-	margin.add_theme_constant_override("margin_top", 40)
-	margin.add_theme_constant_override("margin_bottom", 44)
-	add_child(margin)
-
 	var root_box: VBoxContainer = VBoxContainer.new()
-	root_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	root_box.add_theme_constant_override("separation", 18)
-	margin.add_child(root_box)
+	root_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_box.add_theme_constant_override("separation", 0)
+	add_child(root_box)
 
-	var logo: Control = RetroLogoScript.new() as Control
-	logo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root_box.add_child(logo)
+	# 1. Top full-width coin-op scoreboard header (gold bottom rule)
+	var header: PanelContainer = PanelContainer.new()
+	var header_style: StyleBoxFlat = StyleBoxFlat.new()
+	header_style.bg_color = UIThemeHelper.COL_INK
+	header_style.border_color = UIThemeHelper.COL_GOLD
+	header_style.border_width_bottom = 3
+	header_style.set_corner_radius_all(0)
+	header_style.content_margin_left = 18.0
+	header_style.content_margin_right = 18.0
+	header_style.content_margin_top = 18.0
+	header_style.content_margin_bottom = 12.0
+	header.add_theme_stylebox_override("panel", header_style)
+	root_box.add_child(header)
 
-	var spacer: Control = Control.new()
-	spacer.custom_minimum_size.y = 10.0
-	root_box.add_child(spacer)
-
-	# Raw coin-op HI-SCORE / BEST TIME strip
-	var card: PanelContainer = PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UIThemeHelper.make_panel(UIThemeHelper.COL_CREAM, 0.94, 0, 3))
-	root_box.add_child(card)
-
-	var stats_row: HBoxContainer = HBoxContainer.new()
-	stats_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	stats_row.add_theme_constant_override("separation", 20)
-	card.add_child(stats_row)
+	var hdr_row: HBoxContainer = HBoxContainer.new()
+	hdr_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	hdr_row.add_theme_constant_override("separation", 8)
+	header.add_child(hdr_row)
 
 	var score_col: VBoxContainer = VBoxContainer.new()
 	score_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stats_row.add_child(score_col)
+	score_col.add_theme_constant_override("separation", 1)
+	hdr_row.add_child(score_col)
 	var score_title: Label = Label.new()
 	score_title.text = "HI-SCORE"
-	score_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UIThemeHelper.style_label(score_title, 13, UIThemeHelper.COL_MUTED, 1)
+	UIThemeHelper.style_label(score_title, 12, UIThemeHelper.COL_MUTED, 0)
 	score_col.add_child(score_title)
 	_best_score_lbl = Label.new()
-	_best_score_lbl.text = "0"
-	_best_score_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UIThemeHelper.style_label(_best_score_lbl, 28, UIThemeHelper.COL_GOLD, 2)
+	_best_score_lbl.text = "000000"
+	UIThemeHelper.style_label(_best_score_lbl, 24, UIThemeHelper.COL_GOLD, 2)
 	score_col.add_child(_best_score_lbl)
+
+	var badge_panel: PanelContainer = PanelContainer.new()
+	badge_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge_panel.add_theme_stylebox_override("panel", UIThemeHelper.make_button(UIThemeHelper.COL_CREAM, UIThemeHelper.COL_RED, 0, 2))
+	var badge_lbl: Label = Label.new()
+	badge_lbl.text = "ARCADE"
+	UIThemeHelper.style_label(badge_lbl, 12, UIThemeHelper.COL_CREAM, 1)
+	badge_panel.add_child(badge_lbl)
+	hdr_row.add_child(badge_panel)
 
 	var time_col: VBoxContainer = VBoxContainer.new()
 	time_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stats_row.add_child(time_col)
+	time_col.add_theme_constant_override("separation", 1)
+	hdr_row.add_child(time_col)
 	var time_title: Label = Label.new()
 	time_title.text = "BEST TIME"
-	time_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UIThemeHelper.style_label(time_title, 13, UIThemeHelper.COL_MUTED, 1)
+	time_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UIThemeHelper.style_label(time_title, 12, UIThemeHelper.COL_MUTED, 0)
 	time_col.add_child(time_title)
 	_best_time_lbl = Label.new()
 	_best_time_lbl.text = "00:00"
-	_best_time_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UIThemeHelper.style_label(_best_time_lbl, 28, UIThemeHelper.COL_CREAM, 2)
+	_best_time_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UIThemeHelper.style_label(_best_time_lbl, 24, UIThemeHelper.COL_CREAM, 2)
 	time_col.add_child(_best_time_lbl)
 
-	var spacer2: Control = Control.new()
-	spacer2.custom_minimum_size.y = 8.0
-	root_box.add_child(spacer2)
+	# 2. Upper bold italic pixel marquee
+	var logo_margin: MarginContainer = MarginContainer.new()
+	logo_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	logo_margin.add_theme_constant_override("margin_top", 26)
+	logo_margin.add_theme_constant_override("margin_left", 16)
+	logo_margin.add_theme_constant_override("margin_right", 16)
+	root_box.add_child(logo_margin)
 
-	var play_btn: Button = Button.new()
-	play_btn.text = "START"
-	UIThemeHelper.style_button(play_btn, UIThemeHelper.COL_RED, 28, 68.0, true)
-	play_btn.pressed.connect(func() -> void:
+	var logo: Control = RetroLogoScript.new() as Control
+	logo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	logo_margin.add_child(logo)
+
+	# 3. Unobstructed open desert center stage for live attract-mode drift car
+	var stage_window: Control = Control.new()
+	stage_window.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_box.add_child(stage_window)
+
+	# 4. Bottom arcade action dock
+	var dock_margin: MarginContainer = MarginContainer.new()
+	dock_margin.add_theme_constant_override("margin_left", 24)
+	dock_margin.add_theme_constant_override("margin_right", 24)
+	dock_margin.add_theme_constant_override("margin_bottom", 20)
+	root_box.add_child(dock_margin)
+
+	var dock_box: VBoxContainer = VBoxContainer.new()
+	dock_box.add_theme_constant_override("separation", 12)
+	dock_margin.add_child(dock_box)
+
+	_play_btn = Button.new()
+	_play_btn.text = "> START <"
+	UIThemeHelper.style_button(_play_btn, UIThemeHelper.COL_RED, 26, 66.0, true)
+	_play_btn.pressed.connect(func() -> void:
 		AudioManager.play("ui_click")
 		play_pressed.emit()
 	)
-	root_box.add_child(play_btn)
+	dock_box.add_child(_play_btn)
+
+	var util_row: HBoxContainer = HBoxContainer.new()
+	util_row.add_theme_constant_override("separation", 12)
+	dock_box.add_child(util_row)
 
 	_controls_btn = Button.new()
-	UIThemeHelper.style_button(_controls_btn, UIThemeHelper.COL_GOLD, 16, 56.0, false)
+	_controls_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIThemeHelper.style_button(_controls_btn, UIThemeHelper.COL_GOLD, 15, 54.0, false)
 	_controls_btn.pressed.connect(func() -> void:
 		AudioManager.play("ui_click")
 		toggle_controls_pressed.emit()
 	)
-	root_box.add_child(_controls_btn)
+	util_row.add_child(_controls_btn)
 
 	var settings_btn: Button = Button.new()
 	settings_btn.text = "OPTIONS"
-	UIThemeHelper.style_button(settings_btn, UIThemeHelper.COL_CREAM, 18, 56.0, false)
+	settings_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIThemeHelper.style_button(settings_btn, UIThemeHelper.COL_CREAM, 15, 54.0, false)
 	settings_btn.pressed.connect(func() -> void:
 		AudioManager.play("ui_click")
 		settings_pressed.emit()
 	)
-	root_box.add_child(settings_btn)
+	util_row.add_child(settings_btn)
+
+	# 5. Thin bottom career stats footer bar
+	var footer: PanelContainer = PanelContainer.new()
+	var footer_style: StyleBoxFlat = StyleBoxFlat.new()
+	footer_style.bg_color = UIThemeHelper.COL_INK
+	footer_style.border_color = UIThemeHelper.COL_CREAM
+	footer_style.border_width_top = 3
+	footer_style.set_corner_radius_all(0)
+	footer_style.content_margin_left = 12.0
+	footer_style.content_margin_right = 12.0
+	footer_style.content_margin_top = 10.0
+	footer_style.content_margin_bottom = 12.0
+	footer.add_theme_stylebox_override("panel", footer_style)
+	root_box.add_child(footer)
+
+	_career_lbl = Label.new()
+	_career_lbl.text = "KILLS 000   |   MAX COMBO x1"
+	_career_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIThemeHelper.style_label(_career_lbl, 13, UIThemeHelper.COL_MUTED, 0)
+	footer.add_child(_career_lbl)
 
 
 func refresh_stats() -> void:
 	if _best_score_lbl != null:
-		_best_score_lbl.text = str(SaveManager.high_score)
+		_best_score_lbl.text = "%06d" % SaveManager.high_score
 	if _best_time_lbl != null:
 		_best_time_lbl.text = UIThemeHelper.format_time(SaveManager.best_time)
+	if _career_lbl != null:
+		_career_lbl.text = "KILLS %03d   |   MAX COMBO x%d" % [SaveManager.total_kills, SaveManager.best_combo]
 	if _controls_btn != null:
 		var is_stick: bool = SaveManager.control_mode == SaveManager.CONTROL_ANALOG_STICK
-		_controls_btn.text = "CTRL: STICK" if is_stick else "CTRL: TOUCH SIDES"
+		_controls_btn.text = "CTRL: STICK" if is_stick else "CTRL: TOUCH"

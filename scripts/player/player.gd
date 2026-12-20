@@ -11,6 +11,8 @@ const BASE_GRIP: float = 4.2
 const BOOST_GRIP: float = 5.6
 const SKID_LATERAL_THRESHOLD: float = 65.0
 const SHIELD_SHOCKWAVE_RADIUS: float = 170.0
+const ATTRACT_SPEED: float = 335.0
+const ATTRACT_RADIUS: float = 120.0
 
 @onready var visuals: Node2D = $Visuals
 @onready var left_skid_particles: CPUParticles2D = $LeftSkid
@@ -22,6 +24,7 @@ var touch_steer_input: float = 0.0
 var analog_vector: Vector2 = Vector2.ZERO
 
 var is_active: bool = false
+var is_attract_mode: bool = false
 var has_shield: bool = false
 var boost_timer: float = 0.0
 var invuln_timer: float = 0.0
@@ -42,6 +45,9 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_pulse_time += delta
+	if is_attract_mode:
+		_step_attract_drift(delta)
+		return
 	if not is_active:
 		velocity = Vector2.ZERO
 		left_skid_particles.emitting = false
@@ -197,6 +203,29 @@ func _clear_nearby_missiles(radius: float) -> void:
 					missile.detonate_by_emp()
 
 
+func _step_attract_drift(delta: float) -> void:
+	var radial_dir: Vector2 = global_position.normalized() if global_position.length_squared() > 1.0 else Vector2.RIGHT
+	var tangent_dir: Vector2 = Vector2(-radial_dir.y, radial_dir.x)
+	var radial_err: float = clampf((global_position.length() - ATTRACT_RADIUS) / 110.0, -0.75, 0.75)
+	var desired_dir: Vector2 = (tangent_dir - radial_dir * radial_err).normalized()
+	var turn: float = clampf(wrapf(desired_dir.angle() - rotation, -PI, PI) / 0.55, -1.0, 1.0)
+	rotation += turn * BASE_STEERING_SPEED * delta
+	var forward: Vector2 = transform.x
+	var right: Vector2 = transform.y
+	var forward_speed: float = minf(maxf(velocity.dot(forward), 0.0) + ACCELERATION * delta, ATTRACT_SPEED)
+	var lateral_speed: float = velocity.dot(right) * exp(-BASE_GRIP * delta)
+	velocity = (forward * forward_speed + right * lateral_speed).limit_length(ATTRACT_SPEED)
+	move_and_slide()
+	_update_drift_effects(absf(lateral_speed) > SKID_LATERAL_THRESHOLD)
+	_sync_visuals()
+
+
+func start_attract_demo() -> void:
+	_reset_common(Vector2(ATTRACT_RADIUS, 0.0), PI * 0.5, false)
+	is_attract_mode = true
+	velocity = Vector2(0.0, 320.0)
+
+
 func reset_for_run(start_pos: Vector2, start_rotation: float = -PI / 2.0) -> void:
 	_reset_common(start_pos, start_rotation, true)
 	velocity = transform.x * 240.0
@@ -209,6 +238,7 @@ func stop_and_idle(start_pos: Vector2) -> void:
 
 func _reset_common(start_pos: Vector2, start_rotation: float, active_flag: bool) -> void:
 	_detach_trails()
+	is_attract_mode = false
 	global_position = start_pos
 	rotation = start_rotation
 	touch_steer_input = 0.0
