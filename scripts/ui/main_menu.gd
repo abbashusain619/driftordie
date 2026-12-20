@@ -73,15 +73,6 @@ func _build_ui() -> void:
 	UIThemeHelper.style_label(_best_score_lbl, 24, UIThemeHelper.COL_GOLD, 2)
 	score_col.add_child(_best_score_lbl)
 
-	var badge_panel: PanelContainer = PanelContainer.new()
-	badge_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	badge_panel.add_theme_stylebox_override("panel", UIThemeHelper.make_button(UIThemeHelper.COL_CREAM, UIThemeHelper.COL_RED, 0, 2))
-	var badge_lbl: Label = Label.new()
-	badge_lbl.text = "ARCADE"
-	UIThemeHelper.style_label(badge_lbl, 12, UIThemeHelper.COL_CREAM, 1)
-	badge_panel.add_child(badge_lbl)
-	hdr_row.add_child(badge_panel)
-
 	var time_col: VBoxContainer = VBoxContainer.new()
 	time_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	time_col.add_theme_constant_override("separation", 1)
