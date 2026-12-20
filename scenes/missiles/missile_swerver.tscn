@@ -9,5 +9,5 @@ missile_name = "Swerver"
 speed = 460.0
 turn_rate = 2.9
 fuel_time = 19.0
-missile_color = Color(0.76, 0.36, 1, 1)
+missile_color = Color(0.91, 0.416, 0.09, 1)
 score_value = 180

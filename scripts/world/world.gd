@@ -2,7 +2,7 @@ extends Node2D
 
 enum GameState { MENU, PLAYING, PAUSED, GAME_OVER }
 
-@onready var neon_grid: ColorRect = $BackgroundLayer/NeonGrid
+@onready var ground_rect: ColorRect = $BackgroundLayer/GroundRect
 @onready var effects_under_layer: Node2D = $GameplayRoot/EffectsUnderLayer
 @onready var obstacle_manager: Node2D = $GameplayRoot/ObstacleManager
 @onready var pickup_manager: Node2D = $GameplayRoot/PickupManager
@@ -27,7 +27,7 @@ var _effects: EffectsSpawner = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_grid_material = neon_grid.material as ShaderMaterial
+	_grid_material = ground_rect.material as ShaderMaterial
 	_effects = EffectsSpawner.new(effects_under_layer, effects_over_layer)
 	player.effects_under_layer = effects_under_layer
 	obstacle_manager.target = player
@@ -180,7 +180,7 @@ func _on_control_mode_changed(_mode: String) -> void:
 		_apply_control_visibility()
 
 func _on_shield_broken(pos: Vector2) -> void:
-	_effects.spawn_explosion(pos, UIThemeHelper.COL_CYAN, 110.0, 0.45)
+	_effects.spawn_explosion(pos, UIThemeHelper.COL_BLUE, 110.0, 0.45)
 
 func _on_phase_changed(phase_name: String) -> void:
 	if _state == GameState.PLAYING:
@@ -209,7 +209,7 @@ func _on_missile_destroyed(pos: Vector2, color: Color, cause: String, base_point
 	_effects.spawn_explosion(pos, color, 52.0, 0.36)
 	if cause == "emp":
 		var pts: int = _score.record_flat_kill(base_points)
-		_effects.spawn_floating_text(pos, "+%d" % pts, UIThemeHelper.COL_VIOLET, 20)
+		_effects.spawn_floating_text(pos, "+%d" % pts, UIThemeHelper.COL_GOLD, 20)
 		AudioManager.play("explosion", 1.25, -8.0)
 
 func _on_pickup_collected(pos: Vector2, pickup_type: int, label_txt: String, color: Color) -> void:

@@ -1,5 +1,11 @@
 extends Control
 
+const INK: Color = Color(0.106, 0.078, 0.071, 1.0)
+const CREAM: Color = Color(0.961, 0.914, 0.800, 1.0)
+const RED: Color = Color(0.851, 0.220, 0.161, 1.0)
+const DARK_RED: Color = Color(0.600, 0.129, 0.094, 1.0)
+const STEEL: Color = Color(0.550, 0.510, 0.450, 1.0)
+
 var pos_vector: Vector2 = Vector2.ZERO
 var knob_pos: Vector2 = Vector2.ZERO
 var max_length: float = 58.0
@@ -59,25 +65,36 @@ func _update_joystick(local_pos: Vector2) -> void:
 
 func _draw() -> void:
 	var center: Vector2 = size * 0.5
-	var base_alpha: float = 0.34 if active_touch_index != -1 else 0.16
-	var ring_col: Color = Color(0.10, 0.92, 1.0, 0.85 if active_touch_index != -1 else 0.45)
+	var gate_r: float = max_length + 14.0
 
-	# Outer neon base circle
-	draw_circle(center, max_length + 14.0, Color(0.03, 0.06, 0.14, 0.50))
-	draw_arc(center, max_length + 14.0, 0.0, TAU, 48, ring_col, 2.4, true)
-	draw_arc(center, max_length * 0.55, 0.0, TAU, 36, Color(0.10, 0.92, 1.0, base_alpha), 1.4, true)
+	# Chunky 8-way octagonal arcade gate housing
+	var oct: PackedVector2Array = PackedVector2Array()
+	for i in 9:
+		var ang: float = (TAU / 8.0) * float(i) + PI / 8.0
+		oct.append(center + Vector2.from_angle(ang) * gate_r)
 
-	# Subtle directional ticks
-	for i in 4:
-		var dir: Vector2 = Vector2.from_angle(float(i) * PI * 0.5)
-		draw_line(center + dir * (max_length + 2.0), center + dir * (max_length + 11.0), ring_col, 1.8, true)
+	# Hard offset drop shadow
+	var oct_shadow: PackedVector2Array = PackedVector2Array()
+	for p in oct:
+		oct_shadow.append(p + Vector2(4.0, 4.0))
+	draw_colored_polygon(oct_shadow, Color(0.0, 0.0, 0.0, 0.45))
 
-	# Vector tether
-	if pos_vector.length() > 0.08:
-		draw_line(center, knob_pos, Color(0.10, 0.92, 1.0, 0.55), 3.0, true)
+	draw_colored_polygon(oct, Color(INK.r, INK.g, INK.b, 0.86))
+	draw_polyline(oct, CREAM if active_touch_index != -1 else Color(CREAM.r, CREAM.g, CREAM.b, 0.72), 3.0, false)
 
-	# Glowing thumb knob
-	var knob_col: Color = Color(0.14, 0.96, 1.0, 0.92) if active_touch_index != -1 else Color(0.65, 0.95, 1.0, 0.65)
-	draw_circle(knob_pos, 26.0, Color(0.04, 0.14, 0.24, 0.88))
-	draw_arc(knob_pos, 26.0, 0.0, TAU, 32, knob_col, 2.8, true)
-	draw_circle(knob_pos, 9.0, Color(knob_col.r, knob_col.g, knob_col.b, 0.85))
+	# Recessed cross gate grooves
+	draw_line(center + Vector2(-gate_r + 16.0, 0.0), center + Vector2(gate_r - 16.0, 0.0), Color(0.28, 0.23, 0.19, 0.8), 6.0, false)
+	draw_line(center + Vector2(0.0, -gate_r + 16.0), center + Vector2(0.0, gate_r - 16.0), Color(0.28, 0.23, 0.19, 0.8), 6.0, false)
+	draw_circle(center, 11.0, Color(0.22, 0.17, 0.14, 1.0))
+
+	# Steel joystick shaft
+	draw_line(center, knob_pos, INK, 12.0, false)
+	draw_line(center, knob_pos, STEEL, 6.0, false)
+
+	# Cherry-red arcade cabinet ball-top with hard ink rim & square specular highlight
+	draw_circle(knob_pos + Vector2(3.0, 3.0), 26.0, Color(0.0, 0.0, 0.0, 0.48))
+	draw_circle(knob_pos, 26.0, INK)
+	draw_circle(knob_pos, 22.5, DARK_RED)
+	draw_circle(knob_pos + Vector2(-2.0, -2.5), 18.5, RED)
+	draw_rect(Rect2(knob_pos + Vector2(-11.0, -11.0), Vector2(8.0, 8.0)), CREAM)
+	draw_rect(Rect2(knob_pos + Vector2(-3.0, -14.0), Vector2(4.0, 4.0)), CREAM)

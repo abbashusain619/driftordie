@@ -7,5 +7,5 @@ missile_name = "V2 Interceptor"
 speed = 475.0
 turn_rate = 3.1
 fuel_time = 20.0
-missile_color = Color(0.24, 0.55, 1, 1)
+missile_color = Color(0.184, 0.431, 0.651, 1)
 score_value = 150

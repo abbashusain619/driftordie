@@ -1,5 +1,10 @@
 extends Node2D
 
+const INK: Color = Color(0.106, 0.078, 0.071, 1.0)
+const CREAM: Color = Color(0.961, 0.914, 0.800, 1.0)
+const GOLD: Color = Color(0.949, 0.788, 0.161, 1.0)
+const ORANGE: Color = Color(0.910, 0.416, 0.090, 1.0)
+
 var _origin: Vector2 = Vector2.ZERO
 var _max_radius: float = 780.0
 var _duration: float = 0.50
@@ -43,11 +48,12 @@ func _sweep_missiles() -> void:
 
 func _draw() -> void:
 	var t: float = clampf(_elapsed / _duration, 0.0, 1.0)
-	var alpha: float = 1.0 - t
-	var outer_col: Color = Color(0.68, 0.36, 1.0, alpha * 0.92)
-	var inner_col: Color = Color(0.18, 0.96, 1.0, alpha * 0.85)
-	var fill_col: Color = Color(0.45, 0.28, 1.0, alpha * 0.14)
+	var alpha: float = 1.0 if t < 0.7 else (1.0 - (t - 0.7) / 0.3)
 
-	draw_circle(Vector2.ZERO, _current_radius, fill_col)
-	draw_arc(Vector2.ZERO, _current_radius, 0.0, TAU, 72, outer_col, maxf(2.0, (1.0 - t) * 14.0), true)
-	draw_arc(Vector2.ZERO, maxf(0.0, _current_radius - 26.0), 0.0, TAU, 64, inner_col, maxf(1.5, (1.0 - t) * 6.0), true)
+	# Solid chunky double arcade blast ring (ink -> gold/orange -> cream)
+	draw_arc(Vector2.ZERO, _current_radius, 0.0, TAU, 48, Color(INK.r, INK.g, INK.b, alpha * 0.9), 18.0, false)
+	draw_arc(Vector2.ZERO, _current_radius, 0.0, TAU, 48, Color(GOLD.r, GOLD.g, GOLD.b, alpha), 12.0, false)
+	draw_arc(Vector2.ZERO, _current_radius, 0.0, TAU, 48, Color(CREAM.r, CREAM.g, CREAM.b, alpha), 4.0, false)
+	var inner_r: float = maxf(0.0, _current_radius - 30.0)
+	if inner_r > 8.0:
+		draw_arc(Vector2.ZERO, inner_r, 0.0, TAU, 40, Color(ORANGE.r, ORANGE.g, ORANGE.b, alpha * 0.9), 6.0, false)

@@ -4,6 +4,8 @@ const EDGE_PAD_X: float = 28.0
 const EDGE_PAD_TOP: float = 104.0
 const EDGE_PAD_BOTTOM: float = 34.0
 const MAX_PICKUP_DIST: float = 1500.0
+const INK: Color = Color(0.106, 0.078, 0.071, 1.0)
+const CREAM: Color = Color(0.961, 0.914, 0.800, 1.0)
 
 var _pulse_time: float = 0.0
 
@@ -32,7 +34,7 @@ func _draw() -> void:
 	var center: Vector2 = size * 0.5
 	var cam_world: Vector2 = cam.get_screen_center_position()
 
-	# Off-screen missile chevrons
+	# Off-screen missile arrows
 	var groups: Array[String] = ["missile", "mini_missile", "barrage_missile"]
 	for group_name in groups:
 		for node in get_tree().get_nodes_in_group(group_name):
@@ -46,9 +48,9 @@ func _draw() -> void:
 				var dist: float = missile.global_position.distance_to(cam_world)
 				var marker: Vector2 = _clamp_to_edge(center, screen_pos, min_x, max_x, min_y, max_y)
 				var dir: Vector2 = (screen_pos - center).normalized()
-				_draw_chevron(marker, dir, missile.missile_color, dist)
+				_draw_arrow(marker, dir, missile.missile_color, dist)
 
-	# Off-screen pickup diamonds
+	# Off-screen pickup squares
 	for node in get_tree().get_nodes_in_group("pickup"):
 		if is_instance_valid(node) and node is Node2D:
 			var pickup: Node2D = node as Node2D
@@ -59,8 +61,8 @@ func _draw() -> void:
 			if vp_rect.grow(-8.0).has_point(screen_pos):
 				continue
 			var marker: Vector2 = _clamp_to_edge(center, screen_pos, min_x, max_x, min_y, max_y)
-			var col: Color = pickup.call("get_pickup_color") if pickup.has_method("get_pickup_color") else Color.CYAN
-			_draw_diamond(marker, col)
+			var col: Color = pickup.call("get_pickup_color") if pickup.has_method("get_pickup_color") else CREAM
+			_draw_pickup_box(marker, col)
 
 
 func _clamp_to_edge(center: Vector2, screen_pos: Vector2, min_x: float, max_x: float, min_y: float, max_y: float) -> Vector2:
@@ -87,32 +89,27 @@ func _clamp_to_edge(center: Vector2, screen_pos: Vector2, min_x: float, max_x: f
 	return Vector2(clampf(pt.x, min_x, max_x), clampf(pt.y, min_y, max_y))
 
 
-func _draw_chevron(pos: Vector2, dir: Vector2, color: Color, dist: float) -> void:
+func _draw_arrow(pos: Vector2, dir: Vector2, color: Color, dist: float) -> void:
 	var urgency: float = clampf(1.0 - (dist - 320.0) / 700.0, 0.0, 1.0)
-	var pulse: float = 1.0 + sin(_pulse_time * (6.0 + urgency * 10.0)) * (0.08 + urgency * 0.14)
-	var sz: float = (11.0 + urgency * 5.0) * pulse
+	if urgency > 0.65 and int(_pulse_time * 14.0) % 2 == 1:
+		color = CREAM
+	var sz: float = 12.0 + urgency * 4.0
 	var perp: Vector2 = Vector2(-dir.y, dir.x)
 
 	var tip: Vector2 = pos + dir * sz
-	var left: Vector2 = pos - dir * (sz * 0.6) + perp * (sz * 0.72)
-	var right: Vector2 = pos - dir * (sz * 0.6) - perp * (sz * 0.72)
-	var back: Vector2 = pos - dir * (sz * 0.22)
-
-	var poly: PackedVector2Array = PackedVector2Array([tip, left, back, right])
-	draw_colored_polygon(poly, Color(color.r, color.g, color.b, 0.88))
+	var left: Vector2 = pos - dir * (sz * 0.68) + perp * (sz * 0.78)
+	var right: Vector2 = pos - dir * (sz * 0.68) - perp * (sz * 0.78)
+	var poly: PackedVector2Array = PackedVector2Array([tip, left, right])
+	draw_colored_polygon(poly, color)
 	poly.append(tip)
-	draw_polyline(poly, Color(1.0, 1.0, 1.0, 0.75 + urgency * 0.25), 1.6, true)
+	draw_polyline(poly, INK, 3.0, false)
+	draw_rect(Rect2(pos - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), CREAM)
 
 
-func _draw_diamond(pos: Vector2, color: Color) -> void:
-	var pulse: float = 1.0 + sin(_pulse_time * 5.0) * 0.1
-	var r: float = 9.0 * pulse
-	var poly: PackedVector2Array = PackedVector2Array([
-		pos + Vector2(0.0, -r),
-		pos + Vector2(r, 0.0),
-		pos + Vector2(0.0, r),
-		pos + Vector2(-r, 0.0),
-	])
-	draw_colored_polygon(poly, Color(color.r, color.g, color.b, 0.28))
-	poly.append(poly[0])
-	draw_polyline(poly, Color(color.r, color.g, color.b, 0.92), 2.0, true)
+func _draw_pickup_box(pos: Vector2, color: Color) -> void:
+	var blink: bool = int(_pulse_time * 8.0) % 2 == 0
+	var rect: Rect2 = Rect2(pos - Vector2(8.0, 8.0), Vector2(16.0, 16.0))
+	draw_rect(rect, color)
+	draw_rect(rect, INK, false, 3.0)
+	if blink:
+		draw_rect(Rect2(pos - Vector2(3.0, 3.0), Vector2(6.0, 6.0)), CREAM)

@@ -14,7 +14,7 @@ var obstacle_manager: Node2D = null
 
 var survival_time: float = 0.0
 var is_active: bool = false
-var current_phase: String = "WARMUP"
+var current_phase: String = "WAVE 1"
 
 var _spawn_timer: float = 2.4
 var _starter_spawned: bool = false
@@ -23,7 +23,7 @@ var _starter_spawned: bool = false
 func reset_for_run() -> void:
 	clear_missiles()
 	survival_time = 0.0
-	current_phase = "WARMUP"
+	current_phase = "WAVE 1"
 	_spawn_timer = 2.6
 	_starter_spawned = false
 	is_active = true
@@ -72,35 +72,35 @@ func _physics_process(delta: float) -> void:
 func _get_phase_info() -> Dictionary:
 	if survival_time < 15.0:
 		return {
-			"name": "WARMUP",
+			"name": "WAVE 1",
 			"max_threats": 2,
 			"interval": 2.7,
 			"pool": [V1Scene],
 		}
 	elif survival_time < 35.0:
 		return {
-			"name": "ESCALATION",
+			"name": "WAVE 2",
 			"max_threats": 3,
 			"interval": 2.3,
 			"pool": [V1Scene, V2Scene, SwerverScene],
 		}
 	elif survival_time < 65.0:
 		return {
-			"name": "HEATWAVE",
+			"name": "WAVE 3",
 			"max_threats": 4,
 			"interval": 2.0,
 			"pool": [V2Scene, SwerverScene, SpeedDemonScene, SwarmScene],
 		}
 	elif survival_time < 95.0:
 		return {
-			"name": "OVERDRIVE",
+			"name": "WAVE 4",
 			"max_threats": 5,
 			"interval": 1.75,
 			"pool": [SwerverScene, SpeedDemonScene, SwarmScene, BarrageScene, V2Scene],
 		}
 	var extra: int = int((survival_time - 95.0) / 35.0)
 	return {
-		"name": "DRIFT OR DIE",
+		"name": "MAX HEAT",
 		"max_threats": mini(7, 5 + extra),
 		"interval": 1.45,
 		"pool": [SpeedDemonScene, SwarmScene, BarrageScene, SwerverScene],

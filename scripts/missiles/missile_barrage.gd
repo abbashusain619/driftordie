@@ -6,7 +6,7 @@ func _ready() -> void:
 	speed = 820.0
 	turn_rate = 0.0
 	fuel_time = 5.0
-	missile_color = Color(1.0, 0.16, 0.52, 1.0)
+	missile_color = Color(0.851, 0.220, 0.161, 1.0)
 	score_value = 100
 	threat_group = &"barrage_missile"
 	launched = false

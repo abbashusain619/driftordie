@@ -7,5 +7,5 @@ missile_name = "V1 Hunter"
 speed = 450.0
 turn_rate = 2.6
 fuel_time = 19.0
-missile_color = Color(0.18, 1, 0.5, 1)
+missile_color = Color(0.243, 0.537, 0.282, 1)
 score_value = 120

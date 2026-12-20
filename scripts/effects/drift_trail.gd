@@ -9,12 +9,12 @@ var _is_fading: bool = false
 
 func _ready() -> void:
 	top_level = true
-	width = 3.5
-	begin_cap_mode = Line2D.LINE_CAP_ROUND
-	end_cap_mode = Line2D.LINE_CAP_ROUND
-	joint_mode = Line2D.LINE_JOINT_ROUND
-	antialiased = true
-	default_color = Color(0.15, 0.9, 1.0, 0.45)
+	width = 4.0
+	begin_cap_mode = Line2D.LINE_CAP_BOX
+	end_cap_mode = Line2D.LINE_CAP_BOX
+	joint_mode = Line2D.LINE_JOINT_SHARP
+	antialiased = false
+	default_color = Color(0.290, 0.216, 0.157, 0.55)
 
 
 func append_world_point(world_pos: Vector2) -> void:

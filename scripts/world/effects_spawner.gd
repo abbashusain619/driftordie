@@ -74,7 +74,7 @@ func play_pickup_feedback(pos: Vector2, label_txt: String, color: Color) -> void
 
 
 func play_death_feedback(pos: Vector2) -> void:
-	spawn_explosion(pos, UIThemeHelper.COL_MAGENTA, 110.0, 0.55)
+	spawn_explosion(pos, UIThemeHelper.COL_RED, 110.0, 0.55)
 	AudioManager.play("player_crash")
 	AudioManager.vibrate(95)
 	GameEvents.camera_shake_requested.emit(0.85)

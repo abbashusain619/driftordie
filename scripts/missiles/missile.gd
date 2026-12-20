@@ -20,6 +20,7 @@ var launched: bool = true
 
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if threat_group != &"missile" and is_in_group("missile"):
 		remove_from_group("missile")
 	if not is_in_group(threat_group):
@@ -36,7 +37,7 @@ func _ready() -> void:
 func _configure_exhaust() -> void:
 	if exhaust_particles == null:
 		return
-	exhaust_particles.color = Color(missile_color.r, missile_color.g, missile_color.b, 0.72)
+	exhaust_particles.color = Color(0.94, 0.90, 0.82, 0.78)
 	exhaust_particles.emitting = launched
 
 
@@ -61,26 +62,13 @@ func _steer_toward_target(delta: float) -> void:
 
 
 func _draw() -> void:
-	var alpha: float = 1.0 if not is_dying else 0.7
-	var col: Color = Color(missile_color.r, missile_color.g, missile_color.b, alpha)
-	var core_col: Color = Color(0.06, 0.06, 0.12, alpha)
-
-	var body: PackedVector2Array = PackedVector2Array([
-		Vector2(13.0, 0.0),
-		Vector2(-4.0, -5.5),
-		Vector2(-11.0, -6.5),
-		Vector2(-8.0, 0.0),
-		Vector2(-11.0, 6.5),
-		Vector2(-4.0, 5.5),
-	])
-	draw_colored_polygon(body, core_col)
-	var outline: PackedVector2Array = body.duplicate()
-	outline.append(body[0])
-	draw_polyline(outline, col, 2.0, true)
-
-	# Bright core stripe & glowing nose tip
-	draw_line(Vector2(-6.0, 0.0), Vector2(8.0, 0.0), Color(1.0, 1.0, 1.0, 0.85 * alpha), 1.6, true)
-	draw_circle(Vector2(10.5, 0.0), 2.3, Color(1.0, 0.96, 0.9, 0.95 * alpha))
+	var alpha: float = 1.0 if not is_dying else 0.72
+	var tex: ImageTexture = PixelSprites.get_missile_sprite(missile_color)
+	var draw_size: Vector2 = Vector2(tex.get_width(), tex.get_height()) * 2.2
+	var half: Vector2 = draw_size * 0.5
+	var shadow_off: Vector2 = Vector2(4.0, 5.0).rotated(-rotation)
+	draw_texture_rect(tex, Rect2(-half + shadow_off, draw_size), false, Color(0.106, 0.078, 0.060, 0.36 * alpha))
+	draw_texture_rect(tex, Rect2(-half, draw_size), false, Color(1.0, 1.0, 1.0, alpha))
 
 
 func _remove_from_threat_groups() -> void:

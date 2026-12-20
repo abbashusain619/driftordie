@@ -2,6 +2,9 @@ extends Control
 
 const TOP_HUD_SAFE_Y: float = 110.0
 const HINT_DURATION: float = 3.5
+const INK: Color = Color(0.106, 0.078, 0.071, 1.0)
+const CREAM: Color = Color(0.961, 0.914, 0.800, 1.0)
+const GOLD: Color = Color(0.949, 0.788, 0.161, 1.0)
 
 var steer_axis: float = 0.0
 var is_enabled: bool = false
@@ -78,34 +81,35 @@ func _draw() -> void:
 	if not is_enabled:
 		return
 
-	# Subtle active-side glow when holding left or right
+	# Subtle blocky cream edge tick when actively holding left or right
 	if steer_axis < -0.5:
-		draw_rect(Rect2(0.0, 0.0, 14.0, size.y), Color(0.10, 0.92, 1.0, 0.22))
+		draw_rect(Rect2(0.0, size.y * 0.5 - 64.0, 10.0, 128.0), INK)
+		draw_rect(Rect2(0.0, size.y * 0.5 - 60.0, 6.0, 120.0), GOLD)
 	elif steer_axis > 0.5:
-		draw_rect(Rect2(size.x - 14.0, 0.0, 14.0, size.y), Color(0.10, 0.92, 1.0, 0.22))
+		draw_rect(Rect2(size.x - 10.0, size.y * 0.5 - 64.0, 10.0, 128.0), INK)
+		draw_rect(Rect2(size.x - 6.0, size.y * 0.5 - 60.0, 6.0, 120.0), GOLD)
 
 	if _hint_timer <= 0.0:
 		return
 
-	var fade: float = clampf(_hint_timer / 1.2, 0.0, 1.0)
-	var pulse: float = 0.55 + 0.45 * sin(_hint_timer * 7.0)
-	var alpha: float = fade * pulse * 0.65
-	var col: Color = Color(0.12, 0.92, 1.0, alpha)
-	var mid_y: float = size.y - 120.0
+	# Blinking classic arcade [ < L ] | [ R > ] tags fading out after run start
+	if _hint_timer < 1.2 and int(_hint_timer * 10.0) % 2 == 1:
+		return
+
+	var mid_y: float = size.y - 106.0
 	var mid_x: float = size.x * 0.5
+	var tag_size: Vector2 = Vector2(102.0, 40.0)
+	var left_rect: Rect2 = Rect2(Vector2(mid_x - 144.0, mid_y - 20.0), tag_size)
+	var right_rect: Rect2 = Rect2(Vector2(mid_x + 42.0, mid_y - 20.0), tag_size)
+	var font: Font = UIThemeHelper.get_retro_font()
 
-	# Subtle vertical divider
-	draw_line(Vector2(mid_x, size.y - 190.0), Vector2(mid_x, size.y - 50.0), Color(0.12, 0.92, 1.0, alpha * 0.45), 1.5, true)
+	_draw_tag(left_rect, "< L", font)
+	_draw_tag(right_rect, "R >", font)
 
-	# Left chevron
-	var left_c: Vector2 = Vector2(mid_x - 108.0, mid_y)
-	draw_polyline(PackedVector2Array([left_c + Vector2(12, -16), left_c + Vector2(-8, 0), left_c + Vector2(12, 16)]), col, 3.0, true)
 
-	# Right chevron
-	var right_c: Vector2 = Vector2(mid_x + 108.0, mid_y)
-	draw_polyline(PackedVector2Array([right_c + Vector2(-12, -16), right_c + Vector2(8, 0), right_c + Vector2(-12, 16)]), col, 3.0, true)
-
-	var font: Font = ThemeDB.fallback_font
+func _draw_tag(rect: Rect2, label: String, font: Font) -> void:
+	draw_rect(Rect2(rect.position + Vector2(3.0, 3.0), rect.size), Color(0.0, 0.0, 0.0, 0.45))
+	draw_rect(rect, INK)
+	draw_rect(rect, CREAM, false, 3.0)
 	if font != null:
-		draw_string(font, Vector2(mid_x - 148.0, mid_y + 38.0), "STEER", HORIZONTAL_ALIGNMENT_CENTER, 80.0, 14, col)
-		draw_string(font, Vector2(mid_x + 68.0, mid_y + 38.0), "STEER", HORIZONTAL_ALIGNMENT_CENTER, 80.0, 14, col)
+		draw_string(font, rect.position + Vector2(0.0, 27.0), label, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 18, CREAM)

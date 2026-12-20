@@ -96,9 +96,8 @@ func _generate_chunk(coord: Vector2i) -> void:
 		var obs: StaticBody2D = ObstacleScene.instantiate() as StaticBody2D
 		obs.global_position = candidate
 		add_child(obs)
-		var sides: int = 6 if rng.randf() < 0.5 else 8
-		var rot_speed: float = rng.randf_range(-0.35, 0.35)
-		obs.call("setup", obs_radius, sides, rot_speed)
+		var variant: int = rng.randi() % 3
+		obs.call("setup", obs_radius, variant)
 		placed.append(obs)
 
 	_chunks[coord] = placed

@@ -1,11 +1,23 @@
 extends Node2D
 
+const CAR_SCALE: float = 2.4
+const SHADOW_WORLD_OFFSET: Vector2 = Vector2(4.0, 5.0)
+const INK: Color = Color(0.106, 0.078, 0.071, 1.0)
+const CREAM: Color = Color(0.961, 0.914, 0.800, 1.0)
+const GOLD: Color = Color(0.949, 0.788, 0.161, 1.0)
+const ORANGE: Color = Color(0.910, 0.416, 0.090, 1.0)
+const BLUE: Color = Color(0.184, 0.431, 0.647, 1.0)
+
 var _is_active: bool = false
 var _has_shield: bool = false
 var _boost_timer: float = 0.0
 var _boost_ratio: float = 0.0
 var _invuln_timer: float = 0.0
 var _pulse_time: float = 0.0
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
 func update_state(
@@ -28,72 +40,47 @@ func update_state(
 func _draw() -> void:
 	var blink_alpha: float = 1.0
 	if _invuln_timer > 0.0:
-		blink_alpha = 0.42 if int(_invuln_timer * 14.0) % 2 == 0 else 0.95
+		blink_alpha = 0.40 if int(_invuln_timer * 14.0) % 2 == 0 else 1.0
 
-	var neon_col: Color = Color(1.0, 0.84, 0.2, blink_alpha) if _boost_timer > 0.0 else Color(0.08, 0.95, 1.0, blink_alpha)
-	var hull_col: Color = Color(0.04, 0.09, 0.16, blink_alpha)
+	var tex: ImageTexture = PixelSprites.get_car_sprite()
+	var draw_size: Vector2 = Vector2(tex.get_width(), tex.get_height()) * CAR_SCALE
+	var half: Vector2 = draw_size * 0.5
+	var parent_node: Node2D = get_parent() as Node2D
+	var parent_rot: float = parent_node.rotation if parent_node != null else 0.0
 
-	# Headlight beams
-	var beam_col: Color = Color(neon_col.r, neon_col.g, neon_col.b, 0.10 * blink_alpha)
-	draw_colored_polygon(
-		PackedVector2Array([Vector2(18, -7), Vector2(90, -28), Vector2(90, 28), Vector2(18, 7)]),
-		beam_col
-	)
+	# Grounded hard world-space drop shadow
+	var shadow_off: Vector2 = SHADOW_WORLD_OFFSET.rotated(-parent_rot)
+	draw_texture_rect(tex, Rect2(-half + shadow_off, draw_size), false, Color(0.106, 0.078, 0.060, 0.40 * blink_alpha))
 
-	# Boost exhaust flame
+	# Chunky stepped pixel exhaust flame during boost
 	if _boost_timer > 0.0 and _is_active:
-		var flicker: float = randf_range(0.78, 1.25)
-		draw_colored_polygon(
-			PackedVector2Array([Vector2(-19, -6), Vector2(-38.0 * flicker, 0), Vector2(-19, 6)]),
-			Color(1.0, 0.72, 0.12, 0.92 * blink_alpha)
-		)
-		draw_colored_polygon(
-			PackedVector2Array([Vector2(-19, -3.5), Vector2(-28.0 * flicker, 0), Vector2(-19, 3.5)]),
-			Color(1.0, 0.98, 0.82, 0.95 * blink_alpha)
-		)
+		var flicker: int = int(_pulse_time * 24.0) % 3
+		var flame_len: float = 14.0 + float(flicker) * 5.0
+		draw_rect(Rect2(-half.x - flame_len - 2.0, -7.0, flame_len + 4.0, 14.0), Color(INK.r, INK.g, INK.b, blink_alpha))
+		draw_rect(Rect2(-half.x - flame_len, -5.0, flame_len, 10.0), Color(ORANGE.r, ORANGE.g, ORANGE.b, blink_alpha))
+		draw_rect(Rect2(-half.x - flame_len * 0.65, -3.0, flame_len * 0.65, 6.0), Color(GOLD.r, GOLD.g, GOLD.b, blink_alpha))
+		draw_rect(Rect2(-half.x - flame_len * 0.35, -2.0, flame_len * 0.35, 4.0), Color(CREAM.r, CREAM.g, CREAM.b, blink_alpha))
 
-	# Sleek drift coupe body pointing +X
-	var body: PackedVector2Array = PackedVector2Array([
-		Vector2(21, 0),
-		Vector2(16, -9),
-		Vector2(-14, -10.5),
-		Vector2(-19, -8),
-		Vector2(-19, 8),
-		Vector2(-14, 10.5),
-		Vector2(16, 9),
-	])
-	draw_colored_polygon(body, hull_col)
-	var outline: PackedVector2Array = body.duplicate()
-	outline.append(body[0])
-	draw_polyline(outline, neon_col, 2.4, true)
+	# Handcrafted pixel-art rally coupe
+	draw_texture_rect(tex, Rect2(-half, draw_size), false, Color(1.0, 1.0, 1.0, blink_alpha))
 
-	# Cockpit windshield & rear deck stripe
-	var cockpit: PackedVector2Array = PackedVector2Array([
-		Vector2(8, -6.2),
-		Vector2(-5, -6.8),
-		Vector2(-9, -4.5),
-		Vector2(-9, 4.5),
-		Vector2(-5, 6.8),
-		Vector2(8, 6.2),
-	])
-	draw_colored_polygon(cockpit, Color(neon_col.r * 0.25, neon_col.g * 0.45, neon_col.b * 0.65, 0.9 * blink_alpha))
-	draw_line(Vector2(10, 0), Vector2(18, 0), neon_col, 1.8, true)
-
-	# Twin taillights
-	draw_line(Vector2(-19, -7.2), Vector2(-19, -2.5), Color(1.0, 0.18, 0.45, blink_alpha), 2.8, true)
-	draw_line(Vector2(-19, 2.5), Vector2(-19, 7.2), Color(1.0, 0.18, 0.45, blink_alpha), 2.8, true)
-
-	# Boost duration arc around car
+	# Segmented gold boost meter blocks around car
 	if _boost_timer > 0.0:
-		draw_arc(Vector2.ZERO, 28.0, -PI * 0.5, -PI * 0.5 + TAU * _boost_ratio, 28, Color(1.0, 0.85, 0.2, 0.78), 2.2, true)
+		var segs: int = 8
+		var lit: int = int(ceil(_boost_ratio * float(segs)))
+		for i in lit:
+			var a0: float = -PI * 0.5 + (TAU / float(segs)) * float(i) + 0.08
+			var a1: float = a0 + (TAU / float(segs)) - 0.16
+			draw_arc(Vector2.ZERO, 29.0, a0, a1, 4, Color(INK.r, INK.g, INK.b, 0.9), 5.0, false)
+			draw_arc(Vector2.ZERO, 29.0, a0, a1, 4, GOLD, 2.5, false)
 
-	# Pulsing hexagonal shield ring
+	# Chunky rotating arcade shield brackets
 	if _has_shield:
-		var pulse: float = 1.0 + sin(_pulse_time * 6.0) * 0.06
-		var sr: float = 31.0 * pulse
-		var hex: PackedVector2Array = PackedVector2Array()
-		for i in 7:
-			var ang: float = (TAU / 6.0) * float(i) + _pulse_time * 1.4
-			hex.append(Vector2.from_angle(ang) * sr)
-		draw_polyline(hex, Color(0.22, 0.95, 1.0, 0.88), 2.4, true)
-		draw_circle(Vector2.ZERO, sr * 0.95, Color(0.18, 0.9, 1.0, 0.10))
+		var spin: float = _pulse_time * 2.2
+		var r: float = 32.0
+		for i in 4:
+			var a0: float = spin + float(i) * PI * 0.5 - 0.42
+			var a1: float = a0 + 0.84
+			draw_arc(Vector2.ZERO, r, a0, a1, 6, INK, 6.0, false)
+			draw_arc(Vector2.ZERO, r, a0, a1, 6, BLUE, 3.5, false)
+			draw_arc(Vector2.ZERO, r, a0 + 0.18, a1 - 0.18, 3, CREAM, 1.5, false)

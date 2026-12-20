@@ -114,7 +114,7 @@ func _start_trails() -> void:
 		return
 	_left_trail = DriftTrailScript.new() as Line2D
 	_right_trail = DriftTrailScript.new() as Line2D
-	var trail_col: Color = Color(1.0, 0.82, 0.22, 0.55) if boost_timer > 0.0 else Color(0.12, 0.92, 1.0, 0.42)
+	var trail_col: Color = Color(0.478, 0.231, 0.118, 0.62) if boost_timer > 0.0 else Color(0.290, 0.216, 0.157, 0.58)
 	_left_trail.default_color = trail_col
 	_right_trail.default_color = trail_col
 	effects_under_layer.add_child(_left_trail)

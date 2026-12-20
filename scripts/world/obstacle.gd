@@ -2,24 +2,23 @@ extends StaticBody2D
 
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 
+const SHADOW_OFFSET: Vector2 = Vector2(5.0, 6.0)
+const CREAM: Color = Color(0.961, 0.914, 0.800, 1.0)
+
 var radius: float = 38.0
-var _sides: int = 6
-var _rot_speed: float = 0.25
-var _angle: float = 0.0
+var _variant: int = 0
 var _flash_timer: float = 0.0
-var _flash_color: Color = Color(1.0, 0.5, 0.2, 1.0)
 
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_apply_shape()
 	queue_redraw()
 
 
-func setup(obs_radius: float, sides: int = 6, rot_speed: float = 0.25) -> void:
+func setup(obs_radius: float, variant: int = 0) -> void:
 	radius = clampf(obs_radius, 20.0, 72.0)
-	_sides = sides if sides >= 6 else 6
-	_rot_speed = rot_speed
-	_angle = randf() * TAU
+	_variant = posmod(variant, 3)
 	if is_node_ready():
 		_apply_shape()
 	queue_redraw()
@@ -33,46 +32,28 @@ func _apply_shape() -> void:
 	collision_shape.shape = circle
 
 
-func flash_hit(hit_color: Color) -> void:
-	_flash_color = hit_color
-	_flash_timer = 0.24
+func flash_hit(_hit_color: Color) -> void:
+	_flash_timer = 0.18
 	queue_redraw()
 
 
 func _physics_process(delta: float) -> void:
-	_angle += _rot_speed * delta
 	if _flash_timer > 0.0:
 		_flash_timer = maxf(_flash_timer - delta, 0.0)
-	queue_redraw()
+		queue_redraw()
 
 
 func _draw() -> void:
-	var outer: PackedVector2Array = PackedVector2Array()
-	var inner: PackedVector2Array = PackedVector2Array()
-	for i in _sides + 1:
-		var ang: float = _angle + (TAU / float(_sides)) * float(i)
-		var dir: Vector2 = Vector2.from_angle(ang)
-		outer.append(dir * radius)
-		inner.append(dir * (radius * 0.58))
+	var tex: ImageTexture = PixelSprites.get_obstacle_sprite(_variant)
+	var draw_dim: float = radius * 2.15
+	var draw_size: Vector2 = Vector2(draw_dim, draw_dim)
+	var half: Vector2 = draw_size * 0.5
 
-	var base_fill: Color = Color(0.11, 0.04, 0.06, 0.96)
-	var rim_col: Color = Color(1.0, 0.28, 0.20, 0.95)
-	var glow_col: Color = Color(1.0, 0.25, 0.15, 0.18)
+	# Hard grounded shadow sitting firmly in desert sand
+	draw_texture_rect(tex, Rect2(-half + SHADOW_OFFSET, draw_size), false, Color(0.106, 0.078, 0.060, 0.42))
 
+	# Crisp pixel-art desert obstacle (bright cream-white tint on missile hit)
+	var tint: Color = Color(1.6, 1.5, 1.3, 1.0) if _flash_timer > 0.0 else Color.WHITE
 	if _flash_timer > 0.0:
-		var f: float = _flash_timer / 0.24
-		base_fill = base_fill.lerp(_flash_color, f * 0.6)
-		rim_col = rim_col.lerp(Color.WHITE, f * 0.85)
-		glow_col = Color(_flash_color.r, _flash_color.g, _flash_color.b, 0.42 * f)
-
-	draw_circle(Vector2.ZERO, radius * 1.24, glow_col)
-	draw_colored_polygon(outer, base_fill)
-	draw_polyline(outer, rim_col, 3.0, true)
-	draw_polyline(inner, Color(rim_col.r, rim_col.g, rim_col.b, 0.58), 1.8, true)
-
-	# Radial hazard spokes
-	for i in _sides:
-		draw_line(inner[i], outer[i], Color(rim_col.r, rim_col.g, rim_col.b, 0.35), 1.4, true)
-
-	# Center hazard beacon
-	draw_circle(Vector2.ZERO, radius * 0.18, Color(rim_col.r, rim_col.g, rim_col.b, 0.72))
+		draw_circle(Vector2.ZERO, radius * 1.04, Color(CREAM.r, CREAM.g, CREAM.b, 0.55))
+	draw_texture_rect(tex, Rect2(-half, draw_size), false, tint)

@@ -15,10 +15,7 @@ func setup(text: String, color: Color, font_size: int = 22) -> void:
 	if label == null:
 		label = $Label
 	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	label.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.1, 0.95))
-	label.add_theme_constant_override("outline_size", 5)
+	UIThemeHelper.style_label(label, font_size, color, 2)
 	_animate()
 
 

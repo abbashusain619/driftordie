@@ -10,6 +10,6 @@ missile_name = "Swarm Mini"
 speed = 500.0
 turn_rate = 3.0
 fuel_time = 10.0
-missile_color = Color(1, 0.55, 0.17, 1)
+missile_color = Color(0.851, 0.306, 0.157, 1)
 score_value = 75
 threat_group = &"mini_missile"

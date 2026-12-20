@@ -21,7 +21,7 @@ func _ready() -> void:
 func _build_ui() -> void:
 	var dim: ColorRect = ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.03, 0.01, 0.04, 0.78)
+	dim.color = Color(0.106, 0.078, 0.071, 0.72)
 	add_child(dim)
 
 	var center: CenterContainer = CenterContainer.new()
@@ -30,7 +30,7 @@ func _build_ui() -> void:
 
 	var card: PanelContainer = PanelContainer.new()
 	card.custom_minimum_size = Vector2(390.0, 0.0)
-	card.add_theme_stylebox_override("panel", UIThemeHelper.make_panel(UIThemeHelper.COL_MAGENTA, 0.94, 20, 2))
+	card.add_theme_stylebox_override("panel", UIThemeHelper.make_panel(UIThemeHelper.COL_RED, 0.96, 0, 3))
 	center.add_child(card)
 
 	var box: VBoxContainer = VBoxContainer.new()
@@ -38,22 +38,22 @@ func _build_ui() -> void:
 	card.add_child(box)
 
 	var title: Label = Label.new()
-	title.text = "WRECKED"
+	title.text = "GAME OVER"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UIThemeHelper.style_label(title, 38, UIThemeHelper.COL_MAGENTA, 5)
+	UIThemeHelper.style_label(title, 36, UIThemeHelper.COL_RED, 3)
 	box.add_child(title)
 
 	_cause_lbl = Label.new()
-	_cause_lbl.text = "HIT BY MISSILE"
+	_cause_lbl.text = "HIT: MISSILE"
 	_cause_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UIThemeHelper.style_label(_cause_lbl, 14, UIThemeHelper.COL_MUTED)
+	UIThemeHelper.style_label(_cause_lbl, 14, UIThemeHelper.COL_MUTED, 1)
 	box.add_child(_cause_lbl)
 
 	_new_best_lbl = Label.new()
-	_new_best_lbl.text = "NEW HIGH SCORE!"
+	_new_best_lbl.text = "NEW HI-SCORE!"
 	_new_best_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_new_best_lbl.visible = false
-	UIThemeHelper.style_label(_new_best_lbl, 18, UIThemeHelper.COL_GOLD, 3)
+	UIThemeHelper.style_label(_new_best_lbl, 18, UIThemeHelper.COL_GOLD, 2)
 	box.add_child(_new_best_lbl)
 
 	var grid: GridContainer = GridContainer.new()
@@ -62,19 +62,19 @@ func _build_ui() -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	box.add_child(grid)
 
-	_score_val = _add_stat_row(grid, "SCORE", UIThemeHelper.COL_TEXT)
-	_best_val = _add_stat_row(grid, "BEST", UIThemeHelper.COL_GOLD)
-	_time_val = _add_stat_row(grid, "TIME", UIThemeHelper.COL_CYAN)
-	_kills_val = _add_stat_row(grid, "MISSILES DESTROYED", UIThemeHelper.COL_GREEN)
-	_combo_val = _add_stat_row(grid, "BEST COMBO", UIThemeHelper.COL_VIOLET)
+	_score_val = _add_stat_row(grid, "SCORE", UIThemeHelper.COL_CREAM)
+	_best_val = _add_stat_row(grid, "HI-SCORE", UIThemeHelper.COL_GOLD)
+	_time_val = _add_stat_row(grid, "TIME", UIThemeHelper.COL_CREAM)
+	_kills_val = _add_stat_row(grid, "KILLS", UIThemeHelper.COL_GREEN)
+	_combo_val = _add_stat_row(grid, "MAX COMBO", UIThemeHelper.COL_ORANGE)
 
 	var spacer: Control = Control.new()
-	spacer.custom_minimum_size.y = 8.0
+	spacer.custom_minimum_size.y = 6.0
 	box.add_child(spacer)
 
 	var retry_btn: Button = Button.new()
-	retry_btn.text = "PLAY AGAIN"
-	UIThemeHelper.style_button(retry_btn, UIThemeHelper.COL_CYAN, 22, 62.0, true)
+	retry_btn.text = "RETRY"
+	UIThemeHelper.style_button(retry_btn, UIThemeHelper.COL_RED, 22, 62.0, true)
 	retry_btn.pressed.connect(func() -> void:
 		AudioManager.play("ui_click")
 		retry_pressed.emit()
@@ -82,8 +82,8 @@ func _build_ui() -> void:
 	box.add_child(retry_btn)
 
 	var menu_btn: Button = Button.new()
-	menu_btn.text = "MAIN MENU"
-	UIThemeHelper.style_button(menu_btn, UIThemeHelper.COL_MUTED, 18, 56.0, false)
+	menu_btn.text = "TITLE"
+	UIThemeHelper.style_button(menu_btn, UIThemeHelper.COL_CREAM, 18, 56.0, false)
 	menu_btn.pressed.connect(func() -> void:
 		AudioManager.play("ui_click")
 		main_menu_pressed.emit()
@@ -95,20 +95,20 @@ func _add_stat_row(grid: GridContainer, label_text: String, val_color: Color) ->
 	var k: Label = Label.new()
 	k.text = label_text
 	k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UIThemeHelper.style_label(k, 14, UIThemeHelper.COL_MUTED)
+	UIThemeHelper.style_label(k, 14, UIThemeHelper.COL_MUTED, 1)
 	grid.add_child(k)
 
 	var v: Label = Label.new()
 	v.text = "0"
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	UIThemeHelper.style_label(v, 18, val_color)
+	UIThemeHelper.style_label(v, 18, val_color, 2)
 	grid.add_child(v)
 	return v
 
 
 func show_results(cause: String, score: int, best_score: int, survival_time: float, kills: int, max_combo: int, is_new_best: bool) -> void:
 	if _cause_lbl != null:
-		_cause_lbl.text = "CAUSE: %s" % cause
+		_cause_lbl.text = "HIT: %s" % cause
 	if _new_best_lbl != null:
 		_new_best_lbl.visible = is_new_best
 	if _score_val != null:
