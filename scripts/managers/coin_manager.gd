@@ -100,6 +100,12 @@ func _build_arc_positions(anchor: Vector2, heading: float) -> Array[Vector2]:
 func spawn_kill_coins(world_pos: Vector2, count: int, bias_toward_player: bool = false) -> void:
 	if not is_active:
 		return
+	call_deferred("_do_spawn_kill_coins", world_pos, count, bias_toward_player)
+
+
+func _do_spawn_kill_coins(world_pos: Vector2, count: int, bias_toward_player: bool) -> void:
+	if not is_active:
+		return
 	var budget: int = mini(count, maxi(MAX_ACTIVE_COINS - get_child_count(), 0))
 	if budget <= 0:
 		return
