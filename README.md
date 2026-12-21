@@ -25,7 +25,7 @@ Portrait mobile **80s–90s top-down pixel arcade** survival game built with **G
   - `game_events.gd`: Global typed signal bus connecting gameplay, effects, audio, and UI.
   - `save_manager.gd`: Offline-first `user://save_data.cfg` persistence for hi-scores, best time, kill stats, and options.
   - `audio_manager.gd`: 8-bit chiptune `AudioStreamWAV` pool + mobile rumble + ad-playback mute hook.
-  - `ad_manager.gd`: Rewarded (`2x COINS`, `1x REVIVE`) + capped interstitial (every 3 runs / 90s cooldown, skipped on short runs or after rewarded ads) wrapper with Google test ad unit IDs, debug/editor mock overlay, and isolated native AdMob adapter hooks.
+  - `ad_manager.gd`: Rewarded (`2x COINS`, `1x REVIVE`) + capped interstitial (every 3 runs / 90s cooldown, skipped on short runs or after rewarded ads) wrapper with Google test ad unit IDs, desktop mock overlay, and Poing Studios AdMob v5.1.0 wiring (`scripts/services/poing_admob_adapter.gd`). Keep `USE_TEST_AD_UNITS = true` until final store release.
 - **`assets/shaders/`**
   - `retro_ground.gdshader`: World-locked `4px` virtual-pixel desert dirt-track ground with dithered sand, pebbles, scrub tufts, and late-wave dusk shift.
 - **`scripts/utilities/`**

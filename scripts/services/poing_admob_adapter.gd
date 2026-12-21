@@ -1,0 +1,165 @@
+extends RefCounted
+
+var _interstitial_unit_id: String = ""
+var _rewarded_unit_id: String = ""
+var _on_finished: Callable = Callable()
+
+var _sdk_started: bool = false
+var _sdk_ready: bool = false
+var _loading_interstitial: bool = false
+var _loading_rewarded: bool = false
+var _earned_reward_flag: bool = false
+
+var _interstitial_ad: InterstitialAd = null
+var _rewarded_ad: RewardedAd = null
+
+
+func start(interstitial_id: String, rewarded_id: String, on_finished: Callable) -> void:
+	_interstitial_unit_id = interstitial_id
+	_rewarded_unit_id = rewarded_id
+	_on_finished = on_finished
+	_request_consent_then_init()
+
+
+func _request_consent_then_init() -> void:
+	if Engine.has_singleton("PoingGodotAdMobUserMessagingPlatform") and Engine.has_singleton("PoingGodotAdMobConsentInformation"):
+		var params: ConsentRequestParameters = ConsentRequestParameters.new()
+		UserMessagingPlatform.consent_information.update(params, _on_consent_updated, _on_consent_error)
+		return
+	_init_mobile_ads()
+
+
+func _on_consent_updated() -> void:
+	var info: ConsentInformation = UserMessagingPlatform.consent_information
+	if info.get_is_consent_form_available() and info.get_consent_status() == ConsentInformation.ConsentStatus.REQUIRED:
+		UserMessagingPlatform.load_consent_form(_on_form_loaded, _on_consent_error)
+		return
+	_init_mobile_ads()
+
+
+func _on_form_loaded(form: ConsentForm) -> void:
+	form.show(_on_form_dismissed)
+
+
+func _on_form_dismissed(_err: FormError) -> void:
+	_init_mobile_ads()
+
+
+func _on_consent_error(_err: FormError) -> void:
+	_init_mobile_ads()
+
+
+func _init_mobile_ads() -> void:
+	if _sdk_started:
+		return
+	_sdk_started = true
+	MobileAds.set_request_configuration(RequestConfiguration.new())
+	var listener: OnInitializationCompleteListener = OnInitializationCompleteListener.new()
+	listener.on_initialization_complete = func(_status: InitializationStatus) -> void:
+		_sdk_ready = true
+		ensure_preloaded()
+	MobileAds.initialize(listener)
+
+
+func ensure_preloaded() -> void:
+	if not _sdk_ready:
+		return
+	_preload_interstitial()
+	_preload_rewarded()
+
+
+func is_interstitial_ready() -> bool:
+	return _interstitial_ad != null
+
+
+func is_rewarded_ready() -> bool:
+	return _rewarded_ad != null
+
+
+func _preload_interstitial() -> void:
+	if _loading_interstitial or _interstitial_ad != null or _interstitial_unit_id.is_empty():
+		return
+	_loading_interstitial = true
+	var loader: InterstitialAdLoader = InterstitialAdLoader.new()
+	var cb: InterstitialAdLoadCallback = InterstitialAdLoadCallback.new()
+	cb.on_ad_loaded = func(ad: InterstitialAd) -> void:
+		_loading_interstitial = false
+		_interstitial_ad = ad
+		_attach_interstitial_callbacks(ad)
+	cb.on_ad_failed_to_load = func(_err: LoadAdError) -> void:
+		_loading_interstitial = false
+	loader.load(_interstitial_unit_id, AdRequest.new(), cb)
+
+
+func _attach_interstitial_callbacks(ad: InterstitialAd) -> void:
+	var cbs: FullScreenContentCallback = FullScreenContentCallback.new()
+	cbs.on_ad_dismissed_full_screen_content = func() -> void:
+		_finish_interstitial()
+	cbs.on_ad_failed_to_show_full_screen_content = func(_err: AdError) -> void:
+		_finish_interstitial()
+	ad.full_screen_content_callback = cbs
+
+
+func _finish_interstitial() -> void:
+	if _interstitial_ad != null:
+		_interstitial_ad.destroy()
+		_interstitial_ad = null
+	if _on_finished.is_valid():
+		_on_finished.call(false)
+	_preload_interstitial()
+
+
+func _preload_rewarded() -> void:
+	if _loading_rewarded or _rewarded_ad != null or _rewarded_unit_id.is_empty():
+		return
+	_loading_rewarded = true
+	var loader: RewardedAdLoader = RewardedAdLoader.new()
+	var cb: RewardedAdLoadCallback = RewardedAdLoadCallback.new()
+	cb.on_ad_loaded = func(ad: RewardedAd) -> void:
+		_loading_rewarded = false
+		_rewarded_ad = ad
+		_attach_rewarded_callbacks(ad)
+	cb.on_ad_failed_to_load = func(_err: LoadAdError) -> void:
+		_loading_rewarded = false
+	loader.load(_rewarded_unit_id, AdRequest.new(), cb)
+
+
+func _attach_rewarded_callbacks(ad: RewardedAd) -> void:
+	var cbs: FullScreenContentCallback = FullScreenContentCallback.new()
+	cbs.on_ad_dismissed_full_screen_content = func() -> void:
+		_finish_rewarded()
+	cbs.on_ad_failed_to_show_full_screen_content = func(_err: AdError) -> void:
+		_earned_reward_flag = false
+		_finish_rewarded()
+	ad.full_screen_content_callback = cbs
+
+
+func _finish_rewarded() -> void:
+	var earned: bool = _earned_reward_flag
+	_earned_reward_flag = false
+	if _rewarded_ad != null:
+		_rewarded_ad.destroy()
+		_rewarded_ad = null
+	if _on_finished.is_valid():
+		_on_finished.call(earned)
+	_preload_rewarded()
+
+
+func show_interstitial() -> bool:
+	if _interstitial_ad == null:
+		_preload_interstitial()
+		return false
+	_interstitial_ad.show()
+	return true
+
+
+func show_rewarded() -> bool:
+	if _rewarded_ad == null:
+		_preload_rewarded()
+		return false
+	_earned_reward_flag = false
+	var listener: OnUserEarnedRewardListener = OnUserEarnedRewardListener.new()
+	listener.on_user_earned_reward = func(_item: RewardedItem) -> void:
+		_earned_reward_flag = true
+	_rewarded_ad.show(listener)
+	return true

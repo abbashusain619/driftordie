@@ -24,7 +24,7 @@ const INTERSTITIAL_COOLDOWN_SEC: float = 90.0
 const MIN_RUN_TIME_FOR_INTERSTITIAL: float = 15.0
 
 var _mock_overlay: CanvasLayer = null
-var _native_plugin: Object = null
+var _native_adapter: RefCounted = null
 var _is_showing: bool = false
 var _active_ad_type: String = ""
 var _active_reward_id: String = ""
@@ -43,13 +43,19 @@ func _ready() -> void:
 
 
 func _detect_native_plugin() -> void:
-	# Adapter hook: once you install godot-sdk-integrations/godot-admob or Poing AdMob
-	# into res://addons/, initialize the plugin singleton and preload ads here.
-	_native_plugin = null
+	if not Engine.has_singleton("PoingGodotAdMob"):
+		_native_adapter = null
+		return
+	var adapter_script: GDScript = load("res://scripts/services/poing_admob_adapter.gd") as GDScript
+	if adapter_script == null:
+		_native_adapter = null
+		return
+	_native_adapter = adapter_script.new() as RefCounted
+	_native_adapter.call("start", get_interstitial_unit_id(), get_rewarded_unit_id(), _on_ad_finished)
 
 
 func _can_use_mock() -> bool:
-	return _native_plugin == null and (OS.is_debug_build() or not OS.has_feature("mobile"))
+	return _native_adapter == null and (OS.is_debug_build() or not OS.has_feature("mobile"))
 
 
 func get_app_id() -> String:
@@ -74,6 +80,8 @@ func get_rewarded_unit_id() -> String:
 
 func notify_run_started() -> void:
 	_rewarded_watched_this_run = false
+	if _native_adapter != null:
+		_native_adapter.call("ensure_preloaded")
 
 
 func is_ad_showing() -> bool:
@@ -83,7 +91,7 @@ func is_ad_showing() -> bool:
 func is_rewarded_ready() -> bool:
 	if _is_showing:
 		return false
-	if _native_plugin != null:
+	if _native_adapter != null:
 		return _is_native_rewarded_ready()
 	return _can_use_mock() and _mock_overlay != null
 
@@ -91,7 +99,7 @@ func is_rewarded_ready() -> bool:
 func is_interstitial_ready() -> bool:
 	if _is_showing:
 		return false
-	if _native_plugin != null:
+	if _native_adapter != null:
 		return _is_native_interstitial_ready()
 	return _can_use_mock() and _mock_overlay != null
 
@@ -103,7 +111,7 @@ func show_rewarded(reward_id: String) -> bool:
 	_active_ad_type = "rewarded"
 	_active_reward_id = reward_id
 	AudioManager.set_ad_muted(true)
-	if _native_plugin != null:
+	if _native_adapter != null:
 		if _show_native_ad("rewarded"):
 			return true
 		_is_showing = false
@@ -135,7 +143,7 @@ func maybe_show_interstitial(survival_time: float) -> bool:
 	_active_ad_type = "interstitial"
 	_active_reward_id = ""
 	AudioManager.set_ad_muted(true)
-	if _native_plugin != null:
+	if _native_adapter != null:
 		if _show_native_ad("interstitial"):
 			return true
 		_is_showing = false
@@ -161,15 +169,16 @@ func _on_ad_finished(rewarded: bool) -> void:
 
 
 func _is_native_rewarded_ready() -> bool:
-	# Adapter hook for native AdMob rewarded preload readiness check.
-	return false
+	return _native_adapter != null and bool(_native_adapter.call("is_rewarded_ready"))
 
 
 func _is_native_interstitial_ready() -> bool:
-	# Adapter hook for native AdMob interstitial preload readiness check.
-	return false
+	return _native_adapter != null and bool(_native_adapter.call("is_interstitial_ready"))
 
 
-func _show_native_ad(_ad_type: String) -> bool:
-	# Adapter hook: call native AdMob show() and invoke _on_ad_finished(rewarded) on dismiss.
-	return false
+func _show_native_ad(ad_type: String) -> bool:
+	if _native_adapter == null:
+		return false
+	if ad_type == "rewarded":
+		return bool(_native_adapter.call("show_rewarded"))
+	return bool(_native_adapter.call("show_interstitial"))
