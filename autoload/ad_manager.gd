@@ -6,14 +6,16 @@ const MockAdOverlayScript: GDScript = preload("res://scripts/ui/mock_ad_overlay.
 const USE_TEST_AD_UNITS: bool = true
 
 # Official Google AdMob test unit IDs (safe for development; never tap live ads yourself!)
+const ANDROID_APP_TEST_ID: String = "ca-app-pub-3940256099942544~3347511713"
 const ANDROID_INTERSTITIAL_TEST_ID: String = "ca-app-pub-3940256099942544/1033173712"
 const ANDROID_REWARDED_TEST_ID: String = "ca-app-pub-3940256099942544/5224354917"
 const IOS_INTERSTITIAL_TEST_ID: String = "ca-app-pub-3940256099942544/4411468910"
 const IOS_REWARDED_TEST_ID: String = "ca-app-pub-3940256099942544/1712485313"
 
-# Fill in your real AdMob console IDs before setting USE_TEST_AD_UNITS = false:
-const ANDROID_INTERSTITIAL_LIVE_ID: String = ""
-const ANDROID_REWARDED_LIVE_ID: String = ""
+# Live AdMob IDs (only used when USE_TEST_AD_UNITS = false AND in release builds):
+const ANDROID_APP_LIVE_ID: String = "ca-app-pub-2928622971101469~6358053305"
+const ANDROID_INTERSTITIAL_LIVE_ID: String = "ca-app-pub-2928622971101469/7518082577"
+const ANDROID_REWARDED_LIVE_ID: String = "ca-app-pub-2928622971101469/4438466976"
 const IOS_INTERSTITIAL_LIVE_ID: String = ""
 const IOS_REWARDED_LIVE_ID: String = ""
 
@@ -48,6 +50,12 @@ func _detect_native_plugin() -> void:
 
 func _can_use_mock() -> bool:
 	return _native_plugin == null and (OS.is_debug_build() or not OS.has_feature("mobile"))
+
+
+func get_app_id() -> String:
+	if USE_TEST_AD_UNITS or OS.is_debug_build():
+		return ANDROID_APP_TEST_ID
+	return ANDROID_APP_LIVE_ID
 
 
 func get_interstitial_unit_id() -> String:
