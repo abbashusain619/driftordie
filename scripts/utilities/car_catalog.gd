@@ -1,6 +1,7 @@
 class_name CarCatalog
 extends RefCounted
 
+const CarSpritesScript: GDScript = preload("res://scripts/utilities/car_sprites.gd")
 const DEFAULT_CAR_ID: String = "rally"
 const CAR_ORDER: Array = ["rally", "buggy", "muscle", "armored", "formula"]
 
@@ -109,4 +110,4 @@ static func get_car(car_id: String) -> Dictionary:
 
 static func get_sprite(car_id: String) -> ImageTexture:
 	var key: String = car_id if is_valid_id(car_id) else DEFAULT_CAR_ID
-	return CarSprites.get_sprite(key)
+	return CarSpritesScript.call("get_sprite", key) as ImageTexture
