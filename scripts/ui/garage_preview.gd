@@ -18,6 +18,7 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(268.0, 128.0)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip_contents = true
 
 
 func set_car(car_id: String, index_text: String, status_text: String, status_color: Color, has_shield_perk: bool) -> void:
@@ -45,11 +46,12 @@ func _draw() -> void:
 	# Pit-lane tarmac floor
 	draw_rect(Rect2(Vector2.ZERO, size), TARMAC)
 
-	# Scrolling red/cream arcade racing kerbs (top & bottom)
+	# Scrolling red/cream arcade racing kerbs (top & bottom, moving left so car drives forward)
+	var scroll_speed: float = 72.0
 	var kerb_w: float = 18.0
 	var kerb_h: float = 8.0
-	var kerb_shift: float = fposmod(_time * 42.0, kerb_w * 2.0)
-	var x: float = -kerb_w * 2.0 + kerb_shift
+	var kerb_shift: float = fposmod(_time * scroll_speed, kerb_w * 2.0)
+	var x: float = -kerb_shift
 	var toggle: int = 0
 	while x < w + kerb_w:
 		var kc: Color = KERB_RED if toggle % 2 == 0 else KERB_CREAM
@@ -58,11 +60,11 @@ func _draw() -> void:
 		x += kerb_w
 		toggle += 1
 
-	# Slow-scrolling center dashed road line
+	# Scrolling center dashed road line (moving left to match kerbs)
 	var dash_w: float = 22.0
 	var dash_gap: float = 22.0
 	var period: float = dash_w + dash_gap
-	var dx: float = -period + fposmod(_time * 42.0, period)
+	var dx: float = -fposmod(_time * scroll_speed, period)
 	while dx < w + dash_w:
 		draw_rect(Rect2(dx, h * 0.5 - 2.0, dash_w, 4.0), TARMAC_STRIPE)
 		dx += period
