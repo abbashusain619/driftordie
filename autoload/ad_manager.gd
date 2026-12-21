@@ -1,0 +1,167 @@
+extends Node
+
+const MockAdOverlayScript: GDScript = preload("res://scripts/ui/mock_ad_overlay.gd")
+
+# Toggle to false ONLY when exporting a real release build with your own live AdMob unit IDs.
+const USE_TEST_AD_UNITS: bool = true
+
+# Official Google AdMob test unit IDs (safe for development; never tap live ads yourself!)
+const ANDROID_INTERSTITIAL_TEST_ID: String = "ca-app-pub-3940256099942544/1033173712"
+const ANDROID_REWARDED_TEST_ID: String = "ca-app-pub-3940256099942544/5224354917"
+const IOS_INTERSTITIAL_TEST_ID: String = "ca-app-pub-3940256099942544/4411468910"
+const IOS_REWARDED_TEST_ID: String = "ca-app-pub-3940256099942544/1712485313"
+
+# Fill in your real AdMob console IDs before setting USE_TEST_AD_UNITS = false:
+const ANDROID_INTERSTITIAL_LIVE_ID: String = ""
+const ANDROID_REWARDED_LIVE_ID: String = ""
+const IOS_INTERSTITIAL_LIVE_ID: String = ""
+const IOS_REWARDED_LIVE_ID: String = ""
+
+const INTERSTITIAL_EVERY_N_RUNS: int = 3
+const INTERSTITIAL_COOLDOWN_SEC: float = 90.0
+const MIN_RUN_TIME_FOR_INTERSTITIAL: float = 15.0
+
+var _mock_overlay: CanvasLayer = null
+var _native_plugin: Object = null
+var _is_showing: bool = false
+var _active_ad_type: String = ""
+var _active_reward_id: String = ""
+var _runs_since_interstitial: int = 0
+var _rewarded_watched_this_run: bool = false
+var _last_ad_sec: float = -999.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_detect_native_plugin()
+	if _can_use_mock():
+		_mock_overlay = MockAdOverlayScript.new() as CanvasLayer
+		_mock_overlay.connect("completed", _on_ad_finished)
+		add_child(_mock_overlay)
+
+
+func _detect_native_plugin() -> void:
+	# Adapter hook: once you install godot-sdk-integrations/godot-admob or Poing AdMob
+	# into res://addons/, initialize the plugin singleton and preload ads here.
+	_native_plugin = null
+
+
+func _can_use_mock() -> bool:
+	return _native_plugin == null and (OS.is_debug_build() or not OS.has_feature("mobile"))
+
+
+func get_interstitial_unit_id() -> String:
+	var is_ios: bool = OS.has_feature("ios")
+	if USE_TEST_AD_UNITS or OS.is_debug_build():
+		return IOS_INTERSTITIAL_TEST_ID if is_ios else ANDROID_INTERSTITIAL_TEST_ID
+	return IOS_INTERSTITIAL_LIVE_ID if is_ios else ANDROID_INTERSTITIAL_LIVE_ID
+
+
+func get_rewarded_unit_id() -> String:
+	var is_ios: bool = OS.has_feature("ios")
+	if USE_TEST_AD_UNITS or OS.is_debug_build():
+		return IOS_REWARDED_TEST_ID if is_ios else ANDROID_REWARDED_TEST_ID
+	return IOS_REWARDED_LIVE_ID if is_ios else ANDROID_REWARDED_LIVE_ID
+
+
+func notify_run_started() -> void:
+	_rewarded_watched_this_run = false
+
+
+func is_ad_showing() -> bool:
+	return _is_showing
+
+
+func is_rewarded_ready() -> bool:
+	if _is_showing:
+		return false
+	if _native_plugin != null:
+		return _is_native_rewarded_ready()
+	return _can_use_mock() and _mock_overlay != null
+
+
+func is_interstitial_ready() -> bool:
+	if _is_showing:
+		return false
+	if _native_plugin != null:
+		return _is_native_interstitial_ready()
+	return _can_use_mock() and _mock_overlay != null
+
+
+func show_rewarded(reward_id: String) -> bool:
+	if not is_rewarded_ready():
+		return false
+	_is_showing = true
+	_active_ad_type = "rewarded"
+	_active_reward_id = reward_id
+	AudioManager.set_ad_muted(true)
+	if _native_plugin != null:
+		if _show_native_ad("rewarded"):
+			return true
+		_is_showing = false
+		_active_ad_type = ""
+		_active_reward_id = ""
+		AudioManager.set_ad_muted(false)
+		return false
+	var label_txt: String = "SECOND CHANCE REVIVE" if reward_id == "revive" else "2X RUN COINS"
+	_mock_overlay.call("show_mock", "rewarded", label_txt, 2.0)
+	return true
+
+
+func maybe_show_interstitial(survival_time: float) -> bool:
+	_runs_since_interstitial += 1
+	if survival_time < MIN_RUN_TIME_FOR_INTERSTITIAL:
+		return false
+	if _rewarded_watched_this_run:
+		return false
+	if _runs_since_interstitial < INTERSTITIAL_EVERY_N_RUNS:
+		return false
+	var now_sec: float = float(Time.get_ticks_msec()) * 0.001
+	if now_sec - _last_ad_sec < INTERSTITIAL_COOLDOWN_SEC:
+		return false
+	if not is_interstitial_ready():
+		return false
+
+	_runs_since_interstitial = 0
+	_is_showing = true
+	_active_ad_type = "interstitial"
+	_active_reward_id = ""
+	AudioManager.set_ad_muted(true)
+	if _native_plugin != null:
+		if _show_native_ad("interstitial"):
+			return true
+		_is_showing = false
+		_active_ad_type = ""
+		AudioManager.set_ad_muted(false)
+		return false
+	_mock_overlay.call("show_mock", "interstitial", "", 2.0)
+	return true
+
+
+func _on_ad_finished(rewarded: bool) -> void:
+	var ad_type: String = _active_ad_type
+	var reward_id: String = _active_reward_id
+	_is_showing = false
+	_active_ad_type = ""
+	_active_reward_id = ""
+	_last_ad_sec = float(Time.get_ticks_msec()) * 0.001
+	AudioManager.set_ad_muted(false)
+	if ad_type == "rewarded" and rewarded:
+		_rewarded_watched_this_run = true
+		GameEvents.ad_reward_granted.emit(reward_id)
+	GameEvents.ad_closed.emit(ad_type, rewarded)
+
+
+func _is_native_rewarded_ready() -> bool:
+	# Adapter hook for native AdMob rewarded preload readiness check.
+	return false
+
+
+func _is_native_interstitial_ready() -> bool:
+	# Adapter hook for native AdMob interstitial preload readiness check.
+	return false
+
+
+func _show_native_ad(_ad_type: String) -> bool:
+	# Adapter hook: call native AdMob show() and invoke _on_ad_finished(rewarded) on dismiss.
+	return false

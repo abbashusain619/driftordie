@@ -1,6 +1,6 @@
 extends Node2D
 
-const CAR_SCALE: float = 2.4
+const CAR_SCALE: float = 1.5
 const SHADOW_WORLD_OFFSET: Vector2 = Vector2(4.0, 5.0)
 const INK: Color = Color(0.106, 0.078, 0.071, 1.0)
 const CREAM: Color = Color(0.961, 0.914, 0.800, 1.0)

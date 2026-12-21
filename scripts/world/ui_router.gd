@@ -7,6 +7,7 @@ var pause_menu: Control = null
 var game_over: Control = null
 var settings_panel: Control = null
 var garage_panel: Control = null
+var revive_prompt: Control = null
 var touch_steer_overlay: Control = null
 var analog_stick: Control = null
 var offscreen_indicators: Control = null
@@ -22,6 +23,7 @@ func _init(
 	p_over: Control,
 	p_settings: Control,
 	p_garage: Control,
+	p_revive: Control,
 	p_touch: Control,
 	p_stick: Control,
 	p_indicators: Control
@@ -32,18 +34,58 @@ func _init(
 	game_over = p_over
 	settings_panel = p_settings
 	garage_panel = p_garage
+	revive_prompt = p_revive
 	touch_steer_overlay = p_touch
 	analog_stick = p_stick
 	offscreen_indicators = p_indicators
+	main_menu.garage_pressed.connect(open_garage.bind(false))
+	main_menu.settings_pressed.connect(open_settings.bind(false))
+	pause_menu.settings_pressed.connect(open_settings.bind(true))
+	game_over.garage_pressed.connect(open_garage.bind(true))
+	settings_panel.closed.connect(close_settings)
+	garage_panel.closed.connect(close_garage)
 
 
-func set_panels(show_hud: bool, show_menu: bool, show_pause: bool, show_over: bool, show_settings: bool, show_garage: bool) -> void:
+func set_panels(show_hud: bool, show_menu: bool, show_pause: bool, show_over: bool, show_settings: bool, show_garage: bool, show_revive: bool = false) -> void:
 	hud.visible = show_hud
 	main_menu.visible = show_menu
 	pause_menu.visible = show_pause
 	game_over.visible = show_over
 	settings_panel.visible = show_settings
 	garage_panel.visible = show_garage
+	revive_prompt.visible = show_revive
+
+
+func enter_playing(show_hint: bool = true) -> void:
+	apply_control_visibility()
+	touch_steer_overlay.call("reset_input")
+	if show_hint:
+		touch_steer_overlay.call("start_run_hint")
+	analog_stick.call("reset_stick")
+	offscreen_indicators.visible = true
+	set_panels(true, false, false, false, false, false, false)
+
+
+func enter_menu() -> void:
+	hide_gameplay_inputs()
+	main_menu.call("refresh_stats")
+	set_panels(false, true, false, false, false, false, false)
+
+
+func enter_pause() -> void:
+	hide_gameplay_inputs(false)
+	pause_menu.visible = true
+
+
+func enter_revive(cause: String) -> void:
+	hide_gameplay_inputs(false)
+	revive_prompt.call("open_prompt", cause)
+	set_panels(false, false, false, false, false, false, true)
+
+
+func enter_game_over() -> void:
+	hide_gameplay_inputs()
+	set_panels(false, false, false, true, false, false, false)
 
 
 func hide_gameplay_inputs(hide_indicators: bool = true) -> void:

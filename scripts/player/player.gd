@@ -2,17 +2,15 @@ extends CharacterBody2D
 
 const DriftTrailScript: GDScript = preload("res://scripts/effects/drift_trail.gd")
 
-const ACCELERATION: float = 900.0
-const BASE_MAX_SPEED: float = 400.0
-const BOOST_MAX_SPEED: float = 540.0
-const BASE_STEERING_SPEED: float = 3.8
 const BOOST_STEERING_MULT: float = 1.25
-const BASE_GRIP: float = 4.2
-const BOOST_GRIP: float = 5.6
 const SKID_LATERAL_THRESHOLD: float = 65.0
 const SHIELD_SHOCKWAVE_RADIUS: float = 170.0
+const REVIVE_CLEAR_RADIUS: float = 650.0
 const ATTRACT_SPEED: float = 335.0
 const ATTRACT_RADIUS: float = 120.0
+const ATTRACT_ACCEL: float = 900.0
+const ATTRACT_STEER: float = 3.8
+const ATTRACT_GRIP: float = 4.2
 
 @onready var visuals: Node2D = $Visuals
 @onready var left_skid_particles: CPUParticles2D = $LeftSkid
@@ -22,34 +20,29 @@ const ATTRACT_RADIUS: float = 120.0
 var effects_under_layer: Node2D = null
 var touch_steer_input: float = 0.0
 var analog_vector: Vector2 = Vector2.ZERO
-
 var is_active: bool = false
 var is_attract_mode: bool = false
 var has_shield: bool = false
 var boost_timer: float = 0.0
 var invuln_timer: float = 0.0
-
 var _pulse_time: float = 0.0
 var _left_trail: Line2D = null
 var _right_trail: Line2D = null
 var _is_skidding: bool = false
 var _boost_duration: float = 4.2
-var _accel: float = ACCELERATION
-var _base_max_speed: float = BASE_MAX_SPEED
-var _boost_max_speed: float = BOOST_MAX_SPEED
-var _base_steer_speed: float = BASE_STEERING_SPEED
-var _base_grip: float = BASE_GRIP
-var _boost_grip: float = BOOST_GRIP
+var _accel: float = 900.0
+var _base_max_speed: float = 400.0
+var _boost_max_speed: float = 540.0
+var _base_steer_speed: float = 3.8
+var _base_grip: float = 4.2
+var _boost_grip: float = 5.6
 var _starts_with_shield: bool = false
-
 
 func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	left_skid_particles.emitting = false
 	right_skid_particles.emitting = false
 	apply_car_config(SaveManager.selected_car)
-
-
 func apply_car_config(car_id: String) -> void:
 	var cfg: Dictionary = CarCatalog.get_car(car_id)
 	_accel = float(cfg["accel"])
@@ -62,7 +55,6 @@ func apply_car_config(car_id: String) -> void:
 	if visuals != null and visuals.has_method("set_car_id"):
 		visuals.call("set_car_id", str(cfg["id"]))
 	_sync_visuals()
-
 
 func _physics_process(delta: float) -> void:
 	_pulse_time += delta
@@ -90,7 +82,6 @@ func _physics_process(delta: float) -> void:
 	_update_drift_effects(absf(lat) > SKID_LATERAL_THRESHOLD)
 	_sync_visuals()
 
-
 func _step_drift_physics(delta: float, turn: float, max_spd: float, accel: float, steer_spd: float, grip: float) -> float:
 	rotation += turn * steer_spd * delta
 	var forward: Vector2 = transform.x
@@ -100,7 +91,6 @@ func _step_drift_physics(delta: float, turn: float, max_spd: float, accel: float
 	velocity = (forward * forward_speed + right * lateral_speed).limit_length(max_spd)
 	move_and_slide()
 	return lateral_speed
-
 
 func _sync_visuals() -> void:
 	if visuals != null and visuals.has_method("update_state"):
@@ -162,12 +152,8 @@ func grant_boost(duration: float = 4.2) -> void:
 	_boost_duration = maxf(duration, 1.0)
 	boost_timer = _boost_duration
 	_sync_visuals()
-
-func is_boosting() -> bool:
-	return boost_timer > 0.0
-
-func get_boost_ratio() -> float:
-	return clampf(boost_timer / _boost_duration, 0.0, 1.0) if _boost_duration > 0.0 else 0.0
+func is_boosting() -> bool: return boost_timer > 0.0
+func get_boost_ratio() -> float: return clampf(boost_timer / _boost_duration, 0.0, 1.0) if _boost_duration > 0.0 else 0.0
 
 func handle_hazard_hit(cause: String, bounce_normal: Vector2 = Vector2.ZERO) -> void:
 	if not is_active:
@@ -178,7 +164,6 @@ func handle_hazard_hit(cause: String, bounce_normal: Vector2 = Vector2.ZERO) -> 
 			velocity = velocity.slide(bounce_normal) + push_dir * _base_max_speed * 0.45
 			global_position += push_dir * 6.0
 		return
-
 	if has_shield:
 		has_shield = false
 		invuln_timer = 1.25
@@ -193,7 +178,6 @@ func handle_hazard_hit(cause: String, bounce_normal: Vector2 = Vector2.ZERO) -> 
 		AudioManager.vibrate(45)
 		_sync_visuals()
 		return
-
 	is_active = false
 	velocity = Vector2.ZERO
 	left_skid_particles.emitting = false
@@ -217,8 +201,21 @@ func _step_attract_drift(delta: float) -> void:
 	var radial_err: float = clampf((global_position.length() - ATTRACT_RADIUS) / 110.0, -0.75, 0.75)
 	var desired_dir: Vector2 = (tangent_dir - radial_dir * radial_err).normalized()
 	var turn: float = clampf(wrapf(desired_dir.angle() - rotation, -PI, PI) / 0.55, -1.0, 1.0)
-	var lat: float = _step_drift_physics(delta, turn, ATTRACT_SPEED, ACCELERATION, BASE_STEERING_SPEED, BASE_GRIP)
+	var lat: float = _step_drift_physics(delta, turn, ATTRACT_SPEED, ATTRACT_ACCEL, ATTRACT_STEER, ATTRACT_GRIP)
 	_update_drift_effects(absf(lat) > SKID_LATERAL_THRESHOLD)
+	_sync_visuals()
+
+func revive_in_place(push_back: bool = false) -> void:
+	_detach_trails()
+	if push_back:
+		global_position -= transform.x * 28.0
+	is_active = true
+	visible = true
+	has_shield = false
+	invuln_timer = 2.6
+	velocity = transform.x * (_base_max_speed * 0.65)
+	_clear_nearby_missiles(REVIVE_CLEAR_RADIUS)
+	GameEvents.emp_triggered.emit(global_position, REVIVE_CLEAR_RADIUS)
 	_sync_visuals()
 
 func start_attract_demo() -> void:

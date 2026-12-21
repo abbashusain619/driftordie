@@ -1,6 +1,7 @@
 extends Control
 
 signal retry_pressed()
+signal double_coins_pressed()
 signal garage_pressed()
 signal main_menu_pressed()
 
@@ -12,6 +13,7 @@ var _time_val: Label = null
 var _kills_val: Label = null
 var _combo_val: Label = null
 var _coins_val: Label = null
+var _double_btn: Button = null
 var _last_run_coins: int = 0
 
 
@@ -75,6 +77,17 @@ func _build_ui() -> void:
 	var spacer: Control = Control.new()
 	spacer.custom_minimum_size.y = 6.0
 	box.add_child(spacer)
+
+	_double_btn = Button.new()
+	_double_btn.text = "2X COINS  [AD]"
+	_double_btn.visible = false
+	_double_btn.pressed.connect(func() -> void:
+		if _double_btn.disabled:
+			return
+		AudioManager.play("ui_click")
+		double_coins_pressed.emit()
+	)
+	box.add_child(_double_btn)
 
 	var retry_btn: Button = Button.new()
 	retry_btn.text = "RETRY"
@@ -147,3 +160,24 @@ func show_results(cause: String, score: int, best_score: int, survival_time: flo
 func refresh_wallet(total_coins: int) -> void:
 	if _coins_val != null:
 		_coins_val.text = "+%d  (%d)" % [_last_run_coins, total_coins]
+
+
+func set_double_coins_available(run_coins: int, available: bool) -> void:
+	if _double_btn == null:
+		return
+	var show_btn: bool = available and run_coins >= 5
+	_double_btn.visible = show_btn
+	if show_btn:
+		_double_btn.disabled = false
+		_double_btn.text = "2X COINS  (+%d)  [AD]" % run_coins
+		UIThemeHelper.style_button(_double_btn, UIThemeHelper.COL_GOLD, 17, 54.0, true)
+
+
+func mark_double_coins_claimed(new_run_coins: int, total_coins: int) -> void:
+	_last_run_coins = new_run_coins
+	refresh_wallet(total_coins)
+	if _double_btn != null:
+		_double_btn.visible = true
+		_double_btn.disabled = true
+		_double_btn.text = "2X COINS CLAIMED!"
+		UIThemeHelper.style_button(_double_btn, UIThemeHelper.COL_GREEN, 16, 54.0, true)

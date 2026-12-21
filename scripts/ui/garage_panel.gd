@@ -2,14 +2,12 @@ extends Control
 
 signal closed()
 
+const GaragePreviewScript: GDScript = preload("res://scripts/ui/garage_preview.gd")
 const STAT_MAX: int = 5
-const SAND_STAGE: Color = Color(0.784, 0.631, 0.396, 1.0)
-const STAGE_BORDER: Color = Color(0.961, 0.914, 0.800, 1.0)
 
 var _center_margin: MarginContainer = null
 var _wallet_lbl: Label = null
-var _status_lbl: Label = null
-var _car_tex_rect: TextureRect = null
+var _preview: Control = null
 var _name_lbl: Label = null
 var _perk_lbl: Label = null
 var _feedback_lbl: Label = null
@@ -50,16 +48,15 @@ func _make_label(parent: Node, text: String, font_size: int, color: Color, shado
 func _make_nav_btn(parent: Node, text: String, dir: int) -> void:
 	var btn: Button = Button.new()
 	btn.text = text
-	btn.custom_minimum_size = Vector2(48.0, 54.0)
-	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	UIThemeHelper.style_button(btn, UIThemeHelper.COL_CREAM, 22, 54.0, false)
+	btn.custom_minimum_size = Vector2(46.0, 128.0)
+	UIThemeHelper.style_button(btn, UIThemeHelper.COL_CREAM, 22, 128.0, false)
 	btn.pressed.connect(func() -> void: _step_browse(dir))
 	parent.add_child(btn)
 
 func _build_ui() -> void:
 	var dim: ColorRect = ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.106, 0.078, 0.071, 0.82)
+	dim.color = Color(0.106, 0.078, 0.071, 0.84)
 	add_child(dim)
 
 	_center_margin = MarginContainer.new()
@@ -70,7 +67,7 @@ func _build_ui() -> void:
 	_center_margin.add_child(center)
 
 	var card: PanelContainer = PanelContainer.new()
-	card.custom_minimum_size = Vector2(420.0, 0.0)
+	card.custom_minimum_size = Vector2(436.0, 0.0)
 	card.add_theme_stylebox_override("panel", UIThemeHelper.make_panel(UIThemeHelper.COL_GOLD, 0.98, 0, 3))
 	center.add_child(card)
 
@@ -98,37 +95,14 @@ func _build_ui() -> void:
 	wallet_row.add_child(coin_icon)
 	_wallet_lbl = _make_label(wallet_row, "0", 22, UIThemeHelper.COL_GOLD, 2)
 
-	var stage: PanelContainer = PanelContainer.new()
-	var stage_style: StyleBoxFlat = StyleBoxFlat.new()
-	stage_style.bg_color = SAND_STAGE
-	stage_style.border_color = STAGE_BORDER
-	stage_style.set_border_width_all(3)
-	stage_style.set_corner_radius_all(0)
-	stage_style.content_margin_left = 10.0
-	stage_style.content_margin_right = 10.0
-	stage_style.content_margin_top = 12.0
-	stage_style.content_margin_bottom = 12.0
-	stage.add_theme_stylebox_override("panel", stage_style)
-	box.add_child(stage)
-
 	var nav_row: HBoxContainer = HBoxContainer.new()
 	nav_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	nav_row.add_theme_constant_override("separation", 10)
-	stage.add_child(nav_row)
+	nav_row.add_theme_constant_override("separation", 8)
+	box.add_child(nav_row)
 	_make_nav_btn(nav_row, "<", -1)
-
-	var preview_col: VBoxContainer = VBoxContainer.new()
-	preview_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	preview_col.add_theme_constant_override("separation", 6)
-	nav_row.add_child(preview_col)
-	_status_lbl = _make_label(preview_col, "1/5  OWNED", 12, UIThemeHelper.COL_INK, 0, HORIZONTAL_ALIGNMENT_CENTER)
-	_car_tex_rect = TextureRect.new()
-	_car_tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_car_tex_rect.custom_minimum_size = Vector2(126.0, 76.0)
-	_car_tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_car_tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_car_tex_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	preview_col.add_child(_car_tex_rect)
+	_preview = GaragePreviewScript.new() as Control
+	_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav_row.add_child(_preview)
 	_make_nav_btn(nav_row, ">", 1)
 
 	_name_lbl = _make_label(box, "RALLY COUPE", 24, UIThemeHelper.COL_CREAM, 2, HORIZONTAL_ALIGNMENT_CENTER)
@@ -229,8 +203,9 @@ func _refresh_view() -> void:
 	var equipped: bool = SaveManager.selected_car == car_id
 	var price: int = int(cfg["price"])
 	_wallet_lbl.text = str(SaveManager.coins)
-	_status_lbl.text = "%d/%d  %s" % [_browse_index + 1, ids.size(), "EQUIPPED" if equipped else ("OWNED" if unlocked else "LOCKED")]
-	_car_tex_rect.texture = CarCatalog.get_sprite(car_id)
+	var status_str: String = "EQUIPPED" if equipped else ("OWNED" if unlocked else "LOCKED")
+	var status_col: Color = UIThemeHelper.COL_GREEN if equipped else (UIThemeHelper.COL_GOLD if unlocked else UIThemeHelper.COL_RED)
+	_preview.call("set_car", car_id, "%d / %d" % [_browse_index + 1, ids.size()], status_str, status_col, bool(cfg["starts_with_shield"]))
 	_name_lbl.text = str(cfg["name"])
 	_perk_lbl.text = str(cfg["perk"])
 	_set_pips(_speed_pips, int(cfg["stat_speed"]), UIThemeHelper.COL_ORANGE)

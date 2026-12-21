@@ -34,6 +34,11 @@ func stop() -> void:
 	is_active = false
 
 
+func resume() -> void:
+	is_active = true
+	_spawn_timer = maxf(_spawn_timer, 1.8)
+
+
 func clear_missiles() -> void:
 	if missiles_root == null:
 		return

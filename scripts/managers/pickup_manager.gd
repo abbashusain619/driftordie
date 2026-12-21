@@ -29,6 +29,10 @@ func stop() -> void:
 	is_active = false
 
 
+func resume() -> void:
+	is_active = true
+
+
 func clear_all() -> void:
 	for child in get_children():
 		remove_child(child)

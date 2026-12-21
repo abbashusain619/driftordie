@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 GameEvents="*res://autoload/game_events.gd"
 SaveManager="*res://autoload/save_manager.gd"
 AudioManager="*res://autoload/audio_manager.gd"
+AdManager="*res://autoload/ad_manager.gd"
 
 [display]
 
@@ -101,6 +102,6 @@ pointing/emulate_touch_from_mouse=true
 
 [rendering]
 
+textures/canvas_textures/default_texture_filter=0
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="mobile"
-textures/canvas_textures/default_texture_filter=0

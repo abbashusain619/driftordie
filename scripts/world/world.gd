@@ -1,6 +1,6 @@
 extends Node2D
 
-enum GameState { MENU, PLAYING, PAUSED, GAME_OVER }
+enum GameState { MENU, PLAYING, PAUSED, REVIVING, GAME_OVER }
 
 @onready var ground_rect: ColorRect = $BackgroundLayer/GroundRect
 @onready var effects_under_layer: Node2D = $GameplayRoot/EffectsUnderLayer
@@ -20,18 +20,25 @@ enum GameState { MENU, PLAYING, PAUSED, GAME_OVER }
 @onready var game_over: Control = $UILayer/GameOver
 @onready var settings_panel: Control = $UILayer/SettingsPanel
 @onready var garage_panel: Control = $UILayer/GaragePanel
+@onready var revive_prompt: Control = $UILayer/RevivePrompt
 
 var _state: GameState = GameState.MENU
 var _grid_material: ShaderMaterial = null
 var _score: ScoreTracker = ScoreTracker.new()
 var _effects: EffectsSpawner = null
 var _ui: UIRouter = null
+var _combat: CombatFeedback = null
+var _revived_this_run: bool = false
+var _double_coins_claimed: bool = false
+var _pending_death_cause: String = ""
+var _pending_survival_time: float = 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_grid_material = ground_rect.material as ShaderMaterial
 	_effects = EffectsSpawner.new(effects_under_layer, effects_over_layer)
-	_ui = UIRouter.new(hud, main_menu, pause_menu, game_over, settings_panel, garage_panel, touch_steer_overlay, analog_stick, offscreen_indicators)
+	_combat = CombatFeedback.new(_score, _effects, coin_manager, hud)
+	_ui = UIRouter.new(hud, main_menu, pause_menu, game_over, settings_panel, garage_panel, revive_prompt, touch_steer_overlay, analog_stick, offscreen_indicators)
 	player.effects_under_layer = effects_under_layer
 	obstacle_manager.target = player
 	pickup_manager.player = player
@@ -47,30 +54,23 @@ func _ready() -> void:
 
 func _connect_signals() -> void:
 	GameEvents.player_died.connect(_on_player_died)
-	GameEvents.missile_destroyed.connect(_on_missile_destroyed)
-	GameEvents.missile_collision_kill.connect(_on_missile_collision_kill)
-	GameEvents.pickup_collected.connect(_on_pickup_collected)
-	GameEvents.coin_collected.connect(_on_coin_collected)
 	GameEvents.car_selected.connect(_on_car_selected)
-	GameEvents.emp_triggered.connect(_effects.play_emp_feedback)
-	GameEvents.shield_broken.connect(_on_shield_broken)
 	GameEvents.phase_changed.connect(_on_phase_changed)
 	GameEvents.control_mode_changed.connect(_on_control_mode_changed)
 	GameEvents.settings_changed.connect(_on_settings_changed)
+	GameEvents.ad_reward_granted.connect(_on_ad_reward_granted)
+	GameEvents.ad_closed.connect(_on_ad_closed)
 	main_menu.play_pressed.connect(_start_new_run)
-	main_menu.garage_pressed.connect(func() -> void: _ui.open_garage(false))
 	main_menu.toggle_controls_pressed.connect(_on_toggle_controls)
-	main_menu.settings_pressed.connect(func() -> void: _ui.open_settings(false))
 	hud.pause_pressed.connect(_pause_game)
 	pause_menu.resume_pressed.connect(_resume_game)
-	pause_menu.settings_pressed.connect(func() -> void: _ui.open_settings(true))
 	pause_menu.restart_pressed.connect(_start_new_run)
 	pause_menu.main_menu_pressed.connect(_return_to_menu)
 	game_over.retry_pressed.connect(_start_new_run)
-	game_over.garage_pressed.connect(func() -> void: _ui.open_garage(true))
+	game_over.double_coins_pressed.connect(_on_double_coins_pressed)
 	game_over.main_menu_pressed.connect(_return_to_menu)
-	settings_panel.closed.connect(_ui.close_settings)
-	garage_panel.closed.connect(_ui.close_garage)
+	revive_prompt.revive_requested.connect(_on_revive_requested)
+	revive_prompt.declined.connect(_finalize_game_over)
 
 func _process(_delta: float) -> void:
 	if _grid_material == null:
@@ -98,6 +98,9 @@ func _physics_process(delta: float) -> void:
 func _start_new_run() -> void:
 	get_tree().paused = false
 	_state = GameState.PLAYING
+	_revived_this_run = false
+	_double_coins_claimed = false
+	AdManager.notify_run_started()
 	_score.reset()
 	_effects.clear_all()
 	obstacle_manager.call("reset", randi())
@@ -105,17 +108,12 @@ func _start_new_run() -> void:
 	pickup_manager.call("reset_for_run")
 	coin_manager.call("reset_for_run")
 	game_director.call("reset_for_run")
-	_ui.apply_control_visibility()
-	touch_steer_overlay.call("reset_input")
-	touch_steer_overlay.call("start_run_hint")
-	analog_stick.call("reset_stick")
-	offscreen_indicators.visible = true
 	hud.call("set_score", 0, SaveManager.high_score)
 	hud.call("set_coins", 0)
 	hud.call("set_combo", 1, 0.0)
 	hud.call("set_survival_time", 0.0)
 	hud.call("set_status", bool(player.get("has_shield")), 0.0)
-	_ui.set_panels(true, false, false, false, false, false)
+	_ui.enter_playing(true)
 
 func _return_to_menu() -> void:
 	SaveManager.flush_coins()
@@ -131,9 +129,7 @@ func _return_to_menu() -> void:
 	_effects.clear_all()
 	obstacle_manager.call("reset", 1337)
 	player.call("start_attract_demo")
-	_ui.hide_gameplay_inputs()
-	main_menu.call("refresh_stats")
-	_ui.set_panels(false, true, false, false, false, false)
+	_ui.enter_menu()
 
 func _pause_game() -> void:
 	if _state != GameState.PLAYING:
@@ -141,16 +137,14 @@ func _pause_game() -> void:
 	SaveManager.flush_coins()
 	_state = GameState.PAUSED
 	get_tree().paused = true
-	_ui.hide_gameplay_inputs(false)
-	pause_menu.visible = true
+	_ui.enter_pause()
 
 func _resume_game() -> void:
 	if _state != GameState.PAUSED:
 		return
 	_state = GameState.PLAYING
 	get_tree().paused = false
-	_ui.set_panels(true, false, false, false, false, false)
-	_ui.apply_control_visibility()
+	_ui.enter_playing(false)
 
 func _on_toggle_controls() -> void:
 	SaveManager.set_control_mode(SaveManager.CONTROL_ANALOG_STICK if SaveManager.control_mode == SaveManager.CONTROL_TOUCH_HALVES else SaveManager.CONTROL_TOUCH_HALVES)
@@ -165,30 +159,9 @@ func _on_car_selected(car_id: String) -> void:
 	if main_menu.visible:
 		main_menu.call("refresh_stats")
 
-func _on_shield_broken(pos: Vector2) -> void:
-	_effects.spawn_explosion(pos, UIThemeHelper.COL_BLUE, 110.0, 0.45)
-
 func _on_phase_changed(phase_name: String) -> void:
 	if _state == GameState.PLAYING:
 		hud.call("show_phase_toast", phase_name)
-
-func _on_missile_collision_kill(pos: Vector2, color: Color, base_points: int) -> void:
-	var pts: int = _score.record_combo_kill(base_points)
-	var label_txt: String = "+%d x%d!" % [pts, _score.combo] if _score.combo > 1 else "+%d" % pts
-	_effects.play_kill_feedback(pos, color, label_txt, UIThemeHelper.COL_GOLD, 74.0, 0.44, 24, _score.combo, 0.32, 25, 0.95, 0.08)
-	coin_manager.call("spawn_kill_coins", pos, 3, false)
-
-func _on_missile_destroyed(pos: Vector2, color: Color, cause: String, base_points: int) -> void:
-	if cause == "obstacle":
-		var pts: int = _score.record_combo_kill(base_points)
-		_effects.play_kill_feedback(pos, color, "BAIT +%d" % pts, UIThemeHelper.COL_GREEN, 52.0, 0.36, 22, _score.combo, 0.24, 22, 1.0, 0.06)
-		coin_manager.call("spawn_kill_coins", pos, 2, true)
-		return
-	_effects.spawn_explosion(pos, color, 52.0, 0.36)
-	if cause == "emp":
-		var pts: int = _score.record_flat_kill(base_points)
-		_effects.spawn_floating_text(pos, "+%d" % pts, UIThemeHelper.COL_GOLD, 20)
-		AudioManager.play("explosion", 1.25, -8.0)
 
 func _on_settings_changed() -> void:
 	if _state == GameState.PLAYING or _state == GameState.PAUSED:
@@ -196,30 +169,61 @@ func _on_settings_changed() -> void:
 	if not SaveManager.sfx_enabled or SaveManager.sfx_volume <= 0.001:
 		AudioManager.set_skid_active(false)
 
-func _on_pickup_collected(pos: Vector2, _type: int, label_txt: String, color: Color, bonus: int) -> void:
-	_score.add_bonus(bonus)
-	_effects.play_pickup_feedback(pos, label_txt, color)
-
-func _on_coin_collected(pos: Vector2, amount: int) -> void:
-	var run_total: int = _score.add_coins(amount)
-	SaveManager.add_coins(amount)
-	hud.call("set_coins", run_total)
-	_effects.play_coin_feedback(pos, amount)
-
 func _on_player_died(cause: String) -> void:
 	if _state != GameState.PLAYING:
 		return
-	_state = GameState.GAME_OVER
 	game_director.call("stop")
 	pickup_manager.call("stop")
 	coin_manager.call("stop")
-	_ui.hide_gameplay_inputs()
 	_effects.play_death_feedback(player.global_position)
+	_pending_death_cause = cause
+	_pending_survival_time = float(game_director.get("survival_time"))
+	if not _revived_this_run and _pending_survival_time >= 12.0 and AdManager.is_rewarded_ready():
+		_state = GameState.REVIVING
+		get_tree().paused = true
+		_ui.enter_revive(cause)
+		return
+	_finalize_game_over()
+
+func _on_revive_requested() -> void:
+	revive_prompt.call("set_waiting_for_ad", true)
+	if not AdManager.show_rewarded("revive"):
+		_finalize_game_over()
+
+func _on_double_coins_pressed() -> void:
+	if _state == GameState.GAME_OVER and not _double_coins_claimed and _score.run_coins > 0:
+		AdManager.show_rewarded("double_coins")
+
+func _on_ad_reward_granted(reward_id: String) -> void:
+	if reward_id == "revive" and _state == GameState.REVIVING:
+		_revived_this_run = true
+		_state = GameState.PLAYING
+		get_tree().paused = false
+		player.call("revive_in_place", _pending_death_cause == "OBSTACLE")
+		game_director.call("resume")
+		pickup_manager.call("resume")
+		coin_manager.call("resume")
+		_ui.enter_playing(false)
+	elif reward_id == "double_coins" and _state == GameState.GAME_OVER and not _double_coins_claimed and _score.run_coins > 0:
+		_double_coins_claimed = true
+		SaveManager.add_coins(_score.run_coins, true)
+		AudioManager.play("purchase")
+		AudioManager.vibrate(35)
+		game_over.call("mark_double_coins_claimed", _score.run_coins * 2, SaveManager.coins)
+
+func _on_ad_closed(ad_type: String, rewarded: bool) -> void:
+	if ad_type == "rewarded" and not rewarded and _state == GameState.REVIVING:
+		_finalize_game_over()
+
+func _finalize_game_over() -> void:
+	get_tree().paused = false
+	_state = GameState.GAME_OVER
 	var final_score: int = _score.get_score()
-	var survival_time: float = float(game_director.get("survival_time"))
-	var is_new_best: bool = SaveManager.record_run(final_score, survival_time, _score.kills, _score.max_combo)
-	game_over.call("show_results", cause, final_score, SaveManager.high_score, survival_time, _score.kills, _score.max_combo, is_new_best, _score.run_coins, SaveManager.coins)
-	_ui.set_panels(false, false, false, true, false, false)
+	var is_new_best: bool = SaveManager.record_run(final_score, _pending_survival_time, _score.kills, _score.max_combo)
+	game_over.call("show_results", _pending_death_cause, final_score, SaveManager.high_score, _pending_survival_time, _score.kills, _score.max_combo, is_new_best, _score.run_coins, SaveManager.coins)
+	game_over.call("set_double_coins_available", _score.run_coins, not _double_coins_claimed and AdManager.is_rewarded_ready())
+	_ui.enter_game_over()
+	AdManager.maybe_show_interstitial(_pending_survival_time)
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause_game"):
@@ -230,14 +234,18 @@ func _notification(what: int) -> void:
 		SaveManager.flush_coins()
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		SaveManager.flush_coins()
-		if _state == GameState.PLAYING:
+		if _state == GameState.PLAYING and not AdManager.is_ad_showing():
 			_pause_game()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_handle_back_or_pause(true)
 
 func _handle_back_or_pause(allow_menu_exit: bool) -> void:
+	if AdManager.is_ad_showing():
+		return
 	if _ui.close_active_modal():
 		return
+	elif _state == GameState.REVIVING:
+		_finalize_game_over()
 	elif _state == GameState.PLAYING:
 		_pause_game()
 	elif _state == GameState.PAUSED:

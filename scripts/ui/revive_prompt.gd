@@ -1,0 +1,127 @@
+extends Control
+
+signal revive_requested()
+signal declined()
+
+const COUNTDOWN_SECONDS: float = 4.5
+
+var _cause_lbl: Label = null
+var _timer_lbl: Label = null
+var _bar: ProgressBar = null
+var _revive_btn: Button = null
+var _skip_btn: Button = null
+
+var _remaining: float = 0.0
+var _active: bool = false
+var _waiting_for_ad: bool = false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_build_ui()
+
+
+func _build_ui() -> void:
+	var dim: ColorRect = ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.106, 0.078, 0.071, 0.78)
+	add_child(dim)
+
+	var center: CenterContainer = CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+
+	var card: PanelContainer = PanelContainer.new()
+	card.custom_minimum_size = Vector2(390.0, 0.0)
+	card.add_theme_stylebox_override("panel", UIThemeHelper.make_panel(UIThemeHelper.COL_GOLD, 0.98, 0, 3))
+	center.add_child(card)
+
+	var box: VBoxContainer = VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	card.add_child(box)
+
+	var title: Label = Label.new()
+	title.text = "WRECKED!"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIThemeHelper.style_label(title, 34, UIThemeHelper.COL_RED, 3)
+	box.add_child(title)
+
+	_cause_lbl = Label.new()
+	_cause_lbl.text = "HIT: MISSILE"
+	_cause_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIThemeHelper.style_label(_cause_lbl, 13, UIThemeHelper.COL_MUTED, 1)
+	box.add_child(_cause_lbl)
+
+	var sub: Label = Label.new()
+	sub.text = "SECOND CHANCE?"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIThemeHelper.style_label(sub, 20, UIThemeHelper.COL_GOLD, 2)
+	box.add_child(sub)
+
+	_timer_lbl = Label.new()
+	_timer_lbl.text = "5"
+	_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIThemeHelper.style_label(_timer_lbl, 28, UIThemeHelper.COL_CREAM, 2)
+	box.add_child(_timer_lbl)
+
+	_bar = ProgressBar.new()
+	_bar.custom_minimum_size.y = 14.0
+	_bar.max_value = 1.0
+	_bar.value = 1.0
+	_bar.show_percentage = false
+	_bar.add_theme_stylebox_override("background", UIThemeHelper.make_progress_bg())
+	_bar.add_theme_stylebox_override("fill", UIThemeHelper.make_progress_fill(UIThemeHelper.COL_GOLD))
+	box.add_child(_bar)
+
+	_revive_btn = Button.new()
+	_revive_btn.text = "REVIVE  [WATCH AD]"
+	UIThemeHelper.style_button(_revive_btn, UIThemeHelper.COL_GREEN, 18, 60.0, true)
+	_revive_btn.pressed.connect(func() -> void:
+		if not _active or _waiting_for_ad:
+			return
+		AudioManager.play("ui_click")
+		revive_requested.emit()
+	)
+	box.add_child(_revive_btn)
+
+	_skip_btn = Button.new()
+	_skip_btn.text = "NO THANKS"
+	UIThemeHelper.style_button(_skip_btn, UIThemeHelper.COL_CREAM, 16, 48.0, false)
+	_skip_btn.pressed.connect(func() -> void:
+		if not _active or _waiting_for_ad:
+			return
+		_active = false
+		AudioManager.play("ui_click")
+		declined.emit()
+	)
+	box.add_child(_skip_btn)
+
+
+func open_prompt(cause: String) -> void:
+	_cause_lbl.text = "HIT: %s" % cause
+	_remaining = COUNTDOWN_SECONDS
+	_active = true
+	_waiting_for_ad = false
+	_revive_btn.disabled = false
+	_skip_btn.disabled = false
+	_bar.value = 1.0
+	_timer_lbl.text = str(int(ceil(_remaining)))
+	visible = true
+
+
+func set_waiting_for_ad(waiting: bool) -> void:
+	_waiting_for_ad = waiting
+	_revive_btn.disabled = waiting
+	_skip_btn.disabled = waiting
+
+
+func _process(delta: float) -> void:
+	if not _active or _waiting_for_ad or not visible:
+		return
+	_remaining = maxf(_remaining - delta, 0.0)
+	_bar.value = clampf(_remaining / COUNTDOWN_SECONDS, 0.0, 1.0)
+	_timer_lbl.text = str(maxi(int(ceil(_remaining)), 0))
+	if _remaining <= 0.0:
+		_active = false
+		declined.emit()

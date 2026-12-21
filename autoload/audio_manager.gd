@@ -7,6 +7,7 @@ var _clips: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _skid_player: AudioStreamPlayer = null
 var _next_player_idx: int = 0
+var _ad_muted: bool = false
 
 
 func _ready() -> void:
@@ -22,8 +23,15 @@ func _ready() -> void:
 	add_child(_skid_player)
 
 
+func set_ad_muted(muted: bool) -> void:
+	_ad_muted = muted
+	AudioServer.set_bus_mute(0, muted)
+	if muted and _skid_player != null and _skid_player.playing:
+		_skid_player.stop()
+
+
 func play(sound_name: String, pitch_scale: float = 1.0, volume_db_offset: float = 0.0) -> void:
-	if not SaveManager.sfx_enabled or SaveManager.sfx_volume <= 0.001:
+	if _ad_muted or not SaveManager.sfx_enabled or SaveManager.sfx_volume <= 0.001:
 		return
 	if not _clips.has(sound_name):
 		return
@@ -47,7 +55,7 @@ func _pick_player() -> AudioStreamPlayer:
 func set_skid_active(active: bool, is_boosting: bool = false) -> void:
 	if _skid_player == null:
 		return
-	if not active or not SaveManager.sfx_enabled or SaveManager.sfx_volume <= 0.001:
+	if _ad_muted or not active or not SaveManager.sfx_enabled or SaveManager.sfx_volume <= 0.001:
 		if _skid_player.playing:
 			_skid_player.stop()
 		return

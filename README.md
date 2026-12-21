@@ -24,12 +24,13 @@ Portrait mobile **80s–90s top-down pixel arcade** survival game built with **G
 - **`autoload/`**
   - `game_events.gd`: Global typed signal bus connecting gameplay, effects, audio, and UI.
   - `save_manager.gd`: Offline-first `user://save_data.cfg` persistence for hi-scores, best time, kill stats, and options.
-  - `audio_manager.gd`: 8-bit chiptune `AudioStreamWAV` pool + mobile rumble.
+  - `audio_manager.gd`: 8-bit chiptune `AudioStreamWAV` pool + mobile rumble + ad-playback mute hook.
+  - `ad_manager.gd`: Rewarded (`2x COINS`, `1x REVIVE`) + capped interstitial (every 3 runs / 90s cooldown, skipped on short runs or after rewarded ads) wrapper with Google test ad unit IDs, debug/editor mock overlay, and isolated native AdMob adapter hooks.
 - **`assets/shaders/`**
   - `retro_ground.gdshader`: World-locked `4px` virtual-pixel desert dirt-track ground with dithered sand, pebbles, scrub tufts, and late-wave dusk shift.
 - **`scripts/utilities/`**
   - `pixel_sprites.gd`: Cached nearest-neighbor pixel-art sprite bank (missiles, pickups, 4-frame spinning gold coins).
-  - `car_catalog.gd`: 5 unlockable top-down pixel-art cars (`RALLY COUPE`, `DUNE BUGGY`, `MUSCLE V8`, `ARMORED RIG` starting shielded, `F1 INTERCEPTOR`) with distinct stats and prices.
+  - `car_catalog.gd` + `car_sprites.gd`: 5 unlockable 16-bit `32×18` top-down pixel-art cars (`RALLY COUPE`, `DUNE BUGGY`, `MUSCLE V8`, `ARMORED RIG` starting shielded, `F1 INTERCEPTOR`) with distinct stats and prices.
   - `obstacle_sprites.gd`: 5 consistent-scale (`3×`) top-down desert obstacle props with per-prop circle/rect collision specs.
 - **`scripts/player/` & `scripts/components/`**
   - `player.gd`: Framerate-independent drift physics, slip-based tire tracks, and shield/turbo/invulnerability handling.
@@ -45,10 +46,10 @@ Portrait mobile **80s–90s top-down pixel arcade** survival game built with **G
   - `pickup_manager.gd` + `pickup.gd`: Shield, Zap Bomb (EMP), and Turbo pickups spawned in obstacle-clear lanes.
   - `coin_manager.gd` + `coin.gd`: Spinning pixel gold coins spawned in drift arcs across clear lanes plus scattered bonus drops from missile collisions (`3` coins) and obstacle-bait kills (`2` coins), with short-range magnetic pickup pull.
   - `game_director.gd`: 5-wave escalation spawner (`WAVE 1`–`WAVE 4`, `MAX HEAT`) with viewport-aware off-screen spawns.
-  - `world.gd`, `ui_router.gd`, `score_tracker.gd`, `effects_spawner.gd`: In-place state machine (`MENU`, `PLAYING`, `PAUSED`, `GAME_OVER`), modal routing, scoring/combo/coin tracking, and effect spawning.
+  - `world.gd`, `ui_router.gd`, `combat_feedback.gd`, `score_tracker.gd`, `effects_spawner.gd`: In-place state machine (`MENU`, `PLAYING`, `PAUSED`, `REVIVING`, `GAME_OVER`), modal routing, combat/collectible feedback, scoring/combo/coin tracking, and effect spawning.
 - **`scripts/effects/` & `scripts/ui/`**
   - `drift_trail.gd`, `explosion.gd`, `emp_ring.gd`, `floating_text.gd`: Box-cap tire tracks, multi-puff ink-outlined arcade explosions, stepped blast rings, and shadowed score popups.
-  - `ui_theme_helper.gd`, `retro_logo.gd`, `touch_steer_overlay.gd`, `offscreen_indicators.gd`, `hud.gd`, `main_menu.gd`, `garage_panel.gd`, `pause_menu.gd`, `game_over.gd`, `settings_panel.gd`.
+  - `ui_theme_helper.gd`, `retro_logo.gd`, `touch_steer_overlay.gd`, `offscreen_indicators.gd`, `hud.gd`, `main_menu.gd`, `garage_panel.gd`, `garage_preview.gd`, `revive_prompt.gd`, `mock_ad_overlay.gd`, `pause_menu.gd`, `game_over.gd`, `settings_panel.gd`.
 
 ## Physics Layers
 
