@@ -47,7 +47,7 @@ func set_panels(show_hud: bool, show_menu: bool, show_pause: bool, show_over: bo
 
 
 func hide_gameplay_inputs(hide_indicators: bool = true) -> void:
-	touch_steer_overlay.is_enabled = false
+	touch_steer_overlay.set("is_enabled", false)
 	touch_steer_overlay.call("reset_input")
 	touch_steer_overlay.visible = false
 	analog_stick.call("reset_stick")
@@ -60,7 +60,7 @@ func apply_control_visibility() -> void:
 	var use_stick: bool = SaveManager.control_mode == SaveManager.CONTROL_ANALOG_STICK
 	analog_stick.visible = use_stick
 	touch_steer_overlay.visible = not use_stick
-	touch_steer_overlay.is_enabled = not use_stick
+	touch_steer_overlay.set("is_enabled", not use_stick)
 	if use_stick:
 		touch_steer_overlay.call("reset_input")
 	else:

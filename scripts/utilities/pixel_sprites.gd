@@ -24,10 +24,6 @@ static func from_ascii(rows: PackedStringArray, palette: Dictionary) -> ImageTex
 	return ImageTexture.create_from_image(img)
 
 
-static func get_car_sprite() -> ImageTexture:
-	return CarCatalog.get_sprite(CarCatalog.DEFAULT_CAR_ID)
-
-
 static func get_missile_sprite(tint: Color) -> ImageTexture:
 	var key: String = "missile_" + tint.to_html(false)
 	if _cache.has(key):

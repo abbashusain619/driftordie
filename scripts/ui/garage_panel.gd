@@ -39,11 +39,11 @@ func _apply_safe_area() -> void:
 	_center_margin.add_theme_constant_override("margin_left", 16 + int(insets["left"]))
 	_center_margin.add_theme_constant_override("margin_right", 16 + int(insets["right"]))
 
-func _make_label(parent: Node, text: String, size: int, color: Color, shadow: int, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+func _make_label(parent: Node, text: String, font_size: int, color: Color, shadow: int, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var lbl: Label = Label.new()
 	lbl.text = text
 	lbl.horizontal_alignment = align
-	UIThemeHelper.style_label(lbl, size, color, shadow)
+	UIThemeHelper.style_label(lbl, font_size, color, shadow)
 	parent.add_child(lbl)
 	return lbl
 

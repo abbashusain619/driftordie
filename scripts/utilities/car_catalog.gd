@@ -2,7 +2,7 @@ class_name CarCatalog
 extends RefCounted
 
 const DEFAULT_CAR_ID: String = "rally"
-const CAR_ORDER: PackedStringArray = PackedStringArray(["rally", "buggy", "muscle", "armored", "formula"])
+const CAR_ORDER: Array = ["rally", "buggy", "muscle", "armored", "formula"]
 
 const INK: Color = Color(0.106, 0.078, 0.071, 1.0)
 const CREAM: Color = Color(0.961, 0.914, 0.800, 1.0)
@@ -15,7 +15,7 @@ static var _sprite_cache: Dictionary = {}
 
 
 static func get_all_ids() -> PackedStringArray:
-	return CAR_ORDER
+	return PackedStringArray(CAR_ORDER)
 
 
 static func is_valid_id(car_id: String) -> bool:
