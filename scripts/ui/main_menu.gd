@@ -1,6 +1,7 @@
 extends Control
 
 signal play_pressed()
+signal garage_pressed()
 signal toggle_controls_pressed()
 signal settings_pressed()
 
@@ -10,9 +11,11 @@ const BLINK_INTERVAL: float = 0.45
 var _header_style: StyleBoxFlat = null
 var _footer_style: StyleBoxFlat = null
 var _best_score_lbl: Label = null
+var _coins_lbl: Label = null
 var _best_time_lbl: Label = null
 var _career_lbl: Label = null
 var _play_btn: Button = null
+var _garage_btn: Button = null
 var _controls_btn: Button = null
 var _blink_timer: float = 0.0
 var _blink_on: bool = true
@@ -88,8 +91,34 @@ func _build_ui() -> void:
 	score_col.add_child(score_title)
 	_best_score_lbl = Label.new()
 	_best_score_lbl.text = "000000"
-	UIThemeHelper.style_label(_best_score_lbl, 24, UIThemeHelper.COL_GOLD, 2)
+	UIThemeHelper.style_label(_best_score_lbl, 22, UIThemeHelper.COL_GOLD, 2)
 	score_col.add_child(_best_score_lbl)
+
+	var coins_col: VBoxContainer = VBoxContainer.new()
+	coins_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	coins_col.add_theme_constant_override("separation", 1)
+	hdr_row.add_child(coins_col)
+	var coins_title: Label = Label.new()
+	coins_title.text = "COINS"
+	coins_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIThemeHelper.style_label(coins_title, 12, UIThemeHelper.COL_MUTED, 0)
+	coins_col.add_child(coins_title)
+	var coins_row: HBoxContainer = HBoxContainer.new()
+	coins_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	coins_row.add_theme_constant_override("separation", 5)
+	coins_col.add_child(coins_row)
+	var coin_icon: TextureRect = TextureRect.new()
+	coin_icon.texture = PixelSprites.get_coin_frame(0)
+	coin_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	coin_icon.custom_minimum_size = Vector2(18.0, 18.0)
+	coin_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	coin_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	coin_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	coins_row.add_child(coin_icon)
+	_coins_lbl = Label.new()
+	_coins_lbl.text = "0"
+	UIThemeHelper.style_label(_coins_lbl, 22, UIThemeHelper.COL_GOLD, 2)
+	coins_row.add_child(_coins_lbl)
 
 	var time_col: VBoxContainer = VBoxContainer.new()
 	time_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -103,7 +132,7 @@ func _build_ui() -> void:
 	_best_time_lbl = Label.new()
 	_best_time_lbl.text = "00:00"
 	_best_time_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	UIThemeHelper.style_label(_best_time_lbl, 24, UIThemeHelper.COL_CREAM, 2)
+	UIThemeHelper.style_label(_best_time_lbl, 22, UIThemeHelper.COL_CREAM, 2)
 	time_col.add_child(_best_time_lbl)
 
 	# 2. Upper bold italic pixel marquee
@@ -143,6 +172,15 @@ func _build_ui() -> void:
 		play_pressed.emit()
 	)
 	dock_box.add_child(_play_btn)
+
+	_garage_btn = Button.new()
+	_garage_btn.text = "GARAGE  (1/5)"
+	UIThemeHelper.style_button(_garage_btn, UIThemeHelper.COL_GOLD, 18, 54.0, false)
+	_garage_btn.pressed.connect(func() -> void:
+		AudioManager.play("ui_click")
+		garage_pressed.emit()
+	)
+	dock_box.add_child(_garage_btn)
 
 	var util_row: HBoxContainer = HBoxContainer.new()
 	util_row.add_theme_constant_override("separation", 12)
@@ -191,6 +229,8 @@ func _build_ui() -> void:
 func refresh_stats() -> void:
 	if _best_score_lbl != null:
 		_best_score_lbl.text = "%06d" % SaveManager.high_score
+	if _coins_lbl != null:
+		_coins_lbl.text = str(SaveManager.coins)
 	if _best_time_lbl != null:
 		_best_time_lbl.text = UIThemeHelper.format_time(SaveManager.best_time)
 	if _career_lbl != null:
@@ -198,3 +238,7 @@ func refresh_stats() -> void:
 	if _controls_btn != null:
 		var is_stick: bool = SaveManager.control_mode == SaveManager.CONTROL_ANALOG_STICK
 		_controls_btn.text = "CTRL: STICK" if is_stick else "CTRL: TOUCH"
+	if _garage_btn != null:
+		var has_new: bool = SaveManager.has_affordable_locked_car()
+		_garage_btn.text = "GARAGE  -  NEW CAR!" if has_new else "GARAGE  (%d/%d)" % [SaveManager.unlocked_cars.size(), CarCatalog.get_all_ids().size()]
+		UIThemeHelper.style_button(_garage_btn, UIThemeHelper.COL_GOLD, 18, 54.0, has_new)

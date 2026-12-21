@@ -8,6 +8,7 @@ const GOLD: Color = Color(0.949, 0.788, 0.161, 1.0)
 const ORANGE: Color = Color(0.910, 0.416, 0.090, 1.0)
 const BLUE: Color = Color(0.184, 0.431, 0.647, 1.0)
 
+var _car_id: String = CarCatalog.DEFAULT_CAR_ID
 var _is_active: bool = false
 var _has_shield: bool = false
 var _boost_timer: float = 0.0
@@ -18,6 +19,11 @@ var _pulse_time: float = 0.0
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+func set_car_id(car_id: String) -> void:
+	_car_id = car_id
+	queue_redraw()
 
 
 func update_state(
@@ -42,7 +48,7 @@ func _draw() -> void:
 	if _invuln_timer > 0.0:
 		blink_alpha = 0.40 if int(_invuln_timer * 14.0) % 2 == 0 else 1.0
 
-	var tex: ImageTexture = PixelSprites.get_car_sprite()
+	var tex: ImageTexture = CarCatalog.get_sprite(_car_id)
 	var draw_size: Vector2 = Vector2(tex.get_width(), tex.get_height()) * CAR_SCALE
 	var half: Vector2 = draw_size * 0.5
 	var parent_node: Node2D = get_parent() as Node2D

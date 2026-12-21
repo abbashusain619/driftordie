@@ -5,6 +5,7 @@ signal pause_pressed()
 var _top_margin: MarginContainer = null
 var _status_row: HBoxContainer = null
 var _pause_btn: Button = null
+var _coin_lbl: Label = null
 var _score_lbl: Label = null
 var _best_lbl: Label = null
 var _combo_lbl: Label = null
@@ -124,12 +125,32 @@ func _build_ui() -> void:
 	UIThemeHelper.style_label(_phase_lbl, 14, UIThemeHelper.COL_RED, 2)
 	center_box.add_child(_phase_lbl)
 
-	# Top-right: square II pause button
+	# Top-right: live coin counter + square II pause button
 	var right_box: HBoxContainer = HBoxContainer.new()
 	right_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_box.alignment = BoxContainer.ALIGNMENT_END
+	right_box.add_theme_constant_override("separation", 10)
 	top_row.add_child(right_box)
+
+	var coin_row: HBoxContainer = HBoxContainer.new()
+	coin_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coin_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	coin_row.add_theme_constant_override("separation", 5)
+	right_box.add_child(coin_row)
+	var coin_icon: TextureRect = TextureRect.new()
+	coin_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coin_icon.texture = PixelSprites.get_coin_frame(0)
+	coin_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	coin_icon.custom_minimum_size = Vector2(20.0, 20.0)
+	coin_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	coin_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	coin_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	coin_row.add_child(coin_icon)
+	_coin_lbl = Label.new()
+	_coin_lbl.text = "0"
+	UIThemeHelper.style_label(_coin_lbl, 20, UIThemeHelper.COL_GOLD, 2)
+	coin_row.add_child(_coin_lbl)
 
 	_pause_btn = Button.new()
 	_pause_btn.text = "II"
@@ -183,6 +204,9 @@ func set_score(score: int, best_score: int) -> void:
 	if _best_lbl != null:
 		_best_lbl.text = "HI %d" % best_score
 
+func set_coins(count: int) -> void:
+	if _coin_lbl != null:
+		_coin_lbl.text = str(count)
 
 func set_combo(combo: int, time_ratio: float) -> void:
 	if _combo_lbl == null or _combo_bar == null:

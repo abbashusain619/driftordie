@@ -34,12 +34,33 @@ var _left_trail: Line2D = null
 var _right_trail: Line2D = null
 var _is_skidding: bool = false
 var _boost_duration: float = 4.2
+var _accel: float = ACCELERATION
+var _base_max_speed: float = BASE_MAX_SPEED
+var _boost_max_speed: float = BOOST_MAX_SPEED
+var _base_steer_speed: float = BASE_STEERING_SPEED
+var _base_grip: float = BASE_GRIP
+var _boost_grip: float = BOOST_GRIP
+var _starts_with_shield: bool = false
 
 
 func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	left_skid_particles.emitting = false
 	right_skid_particles.emitting = false
+	apply_car_config(SaveManager.selected_car)
+
+
+func apply_car_config(car_id: String) -> void:
+	var cfg: Dictionary = CarCatalog.get_car(car_id)
+	_accel = float(cfg["accel"])
+	_base_max_speed = float(cfg["max_speed"])
+	_boost_max_speed = float(cfg["boost_speed"])
+	_base_steer_speed = float(cfg["steer"])
+	_base_grip = float(cfg["grip"])
+	_boost_grip = float(cfg["boost_grip"])
+	_starts_with_shield = bool(cfg["starts_with_shield"])
+	if visuals != null and visuals.has_method("set_car_id"):
+		visuals.call("set_car_id", str(cfg["id"]))
 	_sync_visuals()
 
 
@@ -55,39 +76,35 @@ func _physics_process(delta: float) -> void:
 		_detach_trails()
 		_sync_visuals()
 		return
-
-	if boost_timer > 0.0:
-		boost_timer = maxf(boost_timer - delta, 0.0)
-	if invuln_timer > 0.0:
-		invuln_timer = maxf(invuln_timer - delta, 0.0)
-
+	boost_timer = maxf(boost_timer - delta, 0.0)
+	invuln_timer = maxf(invuln_timer - delta, 0.0)
 	var boosting: bool = boost_timer > 0.0
-	var max_spd: float = BOOST_MAX_SPEED if boosting else BASE_MAX_SPEED
-	var steer_spd: float = BASE_STEERING_SPEED * (BOOST_STEERING_MULT if boosting else 1.0)
-	var grip: float = BOOST_GRIP if boosting else BASE_GRIP
-
-	rotation += _compute_turn_input() * steer_spd * delta
-
-	var forward: Vector2 = transform.x
-	var right: Vector2 = transform.y
-	var forward_speed: float = minf(maxf(velocity.dot(forward), 0.0) + ACCELERATION * delta, max_spd)
-	var lateral_speed: float = velocity.dot(right) * exp(-grip * delta)
-	velocity = (forward * forward_speed + right * lateral_speed).limit_length(max_spd)
-	move_and_slide()
-
+	var max_spd: float = _boost_max_speed if boosting else _base_max_speed
+	var steer_spd: float = _base_steer_speed * (BOOST_STEERING_MULT if boosting else 1.0)
+	var grip: float = _boost_grip if boosting else _base_grip
+	var lat: float = _step_drift_physics(delta, _compute_turn_input(), max_spd, _accel, steer_spd, grip)
 	if get_slide_collision_count() > 0:
 		handle_hazard_hit("OBSTACLE", get_slide_collision(0).get_normal())
 		if not is_active:
 			return
-
-	_update_drift_effects(absf(lateral_speed) > SKID_LATERAL_THRESHOLD)
+	_update_drift_effects(absf(lat) > SKID_LATERAL_THRESHOLD)
 	_sync_visuals()
+
+
+func _step_drift_physics(delta: float, turn: float, max_spd: float, accel: float, steer_spd: float, grip: float) -> float:
+	rotation += turn * steer_spd * delta
+	var forward: Vector2 = transform.x
+	var right: Vector2 = transform.y
+	var forward_speed: float = minf(maxf(velocity.dot(forward), 0.0) + accel * delta, max_spd)
+	var lateral_speed: float = velocity.dot(right) * exp(-grip * delta)
+	velocity = (forward * forward_speed + right * lateral_speed).limit_length(max_spd)
+	move_and_slide()
+	return lateral_speed
 
 
 func _sync_visuals() -> void:
 	if visuals != null and visuals.has_method("update_state"):
 		visuals.call("update_state", is_active, has_shield, boost_timer, get_boost_ratio(), invuln_timer, _pulse_time)
-
 
 func _compute_turn_input() -> float:
 	var key_turn: float = Input.get_axis("steer_left", "steer_right")
@@ -98,7 +115,6 @@ func _compute_turn_input() -> float:
 			return clampf(wrapf(analog_vector.angle() - rotation, -PI, PI) / 0.6, -1.0, 1.0)
 		return 0.0
 	return clampf(touch_steer_input, -1.0, 1.0)
-
 
 func _update_drift_effects(should_skid: bool) -> void:
 	left_skid_particles.emitting = should_skid
@@ -114,7 +130,6 @@ func _update_drift_effects(should_skid: bool) -> void:
 		_detach_trails()
 	_is_skidding = should_skid
 
-
 func _start_trails() -> void:
 	_detach_trails()
 	if effects_under_layer == null:
@@ -127,7 +142,6 @@ func _start_trails() -> void:
 	effects_under_layer.add_child(_left_trail)
 	effects_under_layer.add_child(_right_trail)
 
-
 func _detach_trails() -> void:
 	if is_instance_valid(_left_trail):
 		_left_trail.call("finish_and_fade")
@@ -137,7 +151,6 @@ func _detach_trails() -> void:
 	_right_trail = null
 	_is_skidding = false
 
-
 func grant_shield() -> bool:
 	if has_shield:
 		return false
@@ -145,20 +158,16 @@ func grant_shield() -> bool:
 	_sync_visuals()
 	return true
 
-
 func grant_boost(duration: float = 4.2) -> void:
 	_boost_duration = maxf(duration, 1.0)
 	boost_timer = _boost_duration
 	_sync_visuals()
 
-
 func is_boosting() -> bool:
 	return boost_timer > 0.0
 
-
 func get_boost_ratio() -> float:
 	return clampf(boost_timer / _boost_duration, 0.0, 1.0) if _boost_duration > 0.0 else 0.0
-
 
 func handle_hazard_hit(cause: String, bounce_normal: Vector2 = Vector2.ZERO) -> void:
 	if not is_active:
@@ -166,7 +175,7 @@ func handle_hazard_hit(cause: String, bounce_normal: Vector2 = Vector2.ZERO) -> 
 	if invuln_timer > 0.0:
 		if bounce_normal != Vector2.ZERO:
 			var push_dir: Vector2 = bounce_normal.normalized()
-			velocity = velocity.slide(bounce_normal) + push_dir * BASE_MAX_SPEED * 0.45
+			velocity = velocity.slide(bounce_normal) + push_dir * _base_max_speed * 0.45
 			global_position += push_dir * 6.0
 		return
 
@@ -175,7 +184,7 @@ func handle_hazard_hit(cause: String, bounce_normal: Vector2 = Vector2.ZERO) -> 
 		invuln_timer = 1.25
 		if bounce_normal != Vector2.ZERO:
 			var push_dir: Vector2 = bounce_normal.normalized()
-			velocity = push_dir * BASE_MAX_SPEED * 0.85
+			velocity = push_dir * _base_max_speed * 0.85
 			global_position += push_dir * 8.0
 		_clear_nearby_missiles(SHIELD_SHOCKWAVE_RADIUS)
 		GameEvents.shield_broken.emit(global_position)
@@ -194,18 +203,13 @@ func handle_hazard_hit(cause: String, bounce_normal: Vector2 = Vector2.ZERO) -> 
 	visible = false
 	GameEvents.player_died.emit(cause)
 
-
 func _clear_nearby_missiles(radius: float) -> void:
-	var groups: Array[String] = ["missile", "mini_missile", "barrage_missile"]
-	for group_name in groups:
+	for group_name in ["missile", "mini_missile", "barrage_missile"]:
 		for node in get_tree().get_nodes_in_group(group_name):
 			if node is BaseMissile and is_instance_valid(node):
 				var missile: BaseMissile = node as BaseMissile
-				if not missile.launched or missile.is_destroyed or missile.is_dying:
-					continue
-				if missile.global_position.distance_to(global_position) <= radius:
+				if missile.launched and not missile.is_destroyed and not missile.is_dying and missile.global_position.distance_to(global_position) <= radius:
 					missile.detonate_by_emp()
-
 
 func _step_attract_drift(delta: float) -> void:
 	var radial_dir: Vector2 = global_position.normalized() if global_position.length_squared() > 1.0 else Vector2.RIGHT
@@ -213,16 +217,9 @@ func _step_attract_drift(delta: float) -> void:
 	var radial_err: float = clampf((global_position.length() - ATTRACT_RADIUS) / 110.0, -0.75, 0.75)
 	var desired_dir: Vector2 = (tangent_dir - radial_dir * radial_err).normalized()
 	var turn: float = clampf(wrapf(desired_dir.angle() - rotation, -PI, PI) / 0.55, -1.0, 1.0)
-	rotation += turn * BASE_STEERING_SPEED * delta
-	var forward: Vector2 = transform.x
-	var right: Vector2 = transform.y
-	var forward_speed: float = minf(maxf(velocity.dot(forward), 0.0) + ACCELERATION * delta, ATTRACT_SPEED)
-	var lateral_speed: float = velocity.dot(right) * exp(-BASE_GRIP * delta)
-	velocity = (forward * forward_speed + right * lateral_speed).limit_length(ATTRACT_SPEED)
-	move_and_slide()
-	_update_drift_effects(absf(lateral_speed) > SKID_LATERAL_THRESHOLD)
+	var lat: float = _step_drift_physics(delta, turn, ATTRACT_SPEED, ACCELERATION, BASE_STEERING_SPEED, BASE_GRIP)
+	_update_drift_effects(absf(lat) > SKID_LATERAL_THRESHOLD)
 	_sync_visuals()
-
 
 func start_attract_demo() -> void:
 	_reset_common(Vector2(ATTRACT_RADIUS, 0.0), PI * 0.5, false)
@@ -233,7 +230,9 @@ func start_attract_demo() -> void:
 
 func reset_for_run(start_pos: Vector2, start_rotation: float = -PI / 2.0) -> void:
 	_reset_common(start_pos, start_rotation, true)
+	has_shield = _starts_with_shield
 	velocity = transform.x * 240.0
+	_sync_visuals()
 
 func _reset_common(start_pos: Vector2, start_rotation: float, active_flag: bool) -> void:
 	_detach_trails()

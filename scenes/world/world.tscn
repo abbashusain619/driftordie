@@ -14,6 +14,8 @@
 [ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="12_pause"]
 [ext_resource type="Script" path="res://scripts/ui/game_over.gd" id="13_over"]
 [ext_resource type="Script" path="res://scripts/ui/settings_panel.gd" id="14_settings"]
+[ext_resource type="Script" path="res://scripts/managers/coin_manager.gd" id="15_coinmgr"]
+[ext_resource type="Script" path="res://scripts/ui/garage_panel.gd" id="16_garage"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_grid"]
 shader = ExtResource("2_grid")
@@ -44,6 +46,9 @@ script = ExtResource("4_obsmgr")
 
 [node name="PickupManager" type="Node2D" parent="GameplayRoot"]
 script = ExtResource("5_pkpmgr")
+
+[node name="CoinManager" type="Node2D" parent="GameplayRoot"]
+script = ExtResource("15_coinmgr")
 
 [node name="MissilesRoot" type="Node2D" parent="GameplayRoot"]
 
@@ -132,3 +137,13 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("14_settings")
+
+[node name="GaragePanel" type="Control" parent="UILayer"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("16_garage")

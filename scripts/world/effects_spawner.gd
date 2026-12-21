@@ -73,6 +73,12 @@ func play_pickup_feedback(pos: Vector2, label_txt: String, color: Color) -> void
 	AudioManager.vibrate(20)
 
 
+func play_coin_feedback(pos: Vector2, amount: int) -> void:
+	spawn_floating_text(pos, "+%d" % amount, UIThemeHelper.COL_GOLD, 18)
+	AudioManager.play("coin", randf_range(0.96, 1.08))
+	AudioManager.vibrate(12)
+
+
 func play_death_feedback(pos: Vector2) -> void:
 	spawn_explosion(pos, UIThemeHelper.COL_RED, 110.0, 0.55)
 	AudioManager.play("player_crash")

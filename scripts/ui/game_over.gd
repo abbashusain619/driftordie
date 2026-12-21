@@ -1,6 +1,7 @@
 extends Control
 
 signal retry_pressed()
+signal garage_pressed()
 signal main_menu_pressed()
 
 var _cause_lbl: Label = null
@@ -10,6 +11,8 @@ var _best_val: Label = null
 var _time_val: Label = null
 var _kills_val: Label = null
 var _combo_val: Label = null
+var _coins_val: Label = null
+var _last_run_coins: int = 0
 
 
 func _ready() -> void:
@@ -67,6 +70,7 @@ func _build_ui() -> void:
 	_time_val = _add_stat_row(grid, "TIME", UIThemeHelper.COL_CREAM)
 	_kills_val = _add_stat_row(grid, "KILLS", UIThemeHelper.COL_GREEN)
 	_combo_val = _add_stat_row(grid, "MAX COMBO", UIThemeHelper.COL_ORANGE)
+	_coins_val = _add_stat_row(grid, "COINS", UIThemeHelper.COL_GOLD)
 
 	var spacer: Control = Control.new()
 	spacer.custom_minimum_size.y = 6.0
@@ -81,14 +85,29 @@ func _build_ui() -> void:
 	)
 	box.add_child(retry_btn)
 
+	var nav_row: HBoxContainer = HBoxContainer.new()
+	nav_row.add_theme_constant_override("separation", 10)
+	box.add_child(nav_row)
+
+	var garage_btn: Button = Button.new()
+	garage_btn.text = "GARAGE"
+	garage_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIThemeHelper.style_button(garage_btn, UIThemeHelper.COL_GOLD, 18, 56.0, false)
+	garage_btn.pressed.connect(func() -> void:
+		AudioManager.play("ui_click")
+		garage_pressed.emit()
+	)
+	nav_row.add_child(garage_btn)
+
 	var menu_btn: Button = Button.new()
 	menu_btn.text = "TITLE"
+	menu_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UIThemeHelper.style_button(menu_btn, UIThemeHelper.COL_CREAM, 18, 56.0, false)
 	menu_btn.pressed.connect(func() -> void:
 		AudioManager.play("ui_click")
 		main_menu_pressed.emit()
 	)
-	box.add_child(menu_btn)
+	nav_row.add_child(menu_btn)
 
 
 func _add_stat_row(grid: GridContainer, label_text: String, val_color: Color) -> Label:
@@ -106,7 +125,8 @@ func _add_stat_row(grid: GridContainer, label_text: String, val_color: Color) ->
 	return v
 
 
-func show_results(cause: String, score: int, best_score: int, survival_time: float, kills: int, max_combo: int, is_new_best: bool) -> void:
+func show_results(cause: String, score: int, best_score: int, survival_time: float, kills: int, max_combo: int, is_new_best: bool, run_coins: int = 0, total_coins: int = 0) -> void:
+	_last_run_coins = run_coins
 	if _cause_lbl != null:
 		_cause_lbl.text = "HIT: %s" % cause
 	if _new_best_lbl != null:
@@ -121,3 +141,9 @@ func show_results(cause: String, score: int, best_score: int, survival_time: flo
 		_kills_val.text = str(kills)
 	if _combo_val != null:
 		_combo_val.text = "x%d" % max_combo
+	refresh_wallet(total_coins)
+
+
+func refresh_wallet(total_coins: int) -> void:
+	if _coins_val != null:
+		_coins_val.text = "+%d  (%d)" % [_last_run_coins, total_coins]

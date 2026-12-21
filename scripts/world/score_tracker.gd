@@ -8,6 +8,7 @@ const SURVIVAL_PTS_PER_SEC: float = 10.0
 var score_float: float = 0.0
 var last_score_int: int = -1
 var kills: int = 0
+var run_coins: int = 0
 var combo: int = 1
 var max_combo: int = 1
 var combo_timer: float = 0.0
@@ -17,6 +18,7 @@ func reset() -> void:
 	score_float = 0.0
 	last_score_int = -1
 	kills = 0
+	run_coins = 0
 	combo = 1
 	max_combo = 1
 	combo_timer = 0.0
@@ -64,6 +66,11 @@ func record_flat_kill(base_points: int) -> int:
 
 func add_bonus(points: int) -> void:
 	score_float += float(maxi(points, 0))
+
+
+func add_coins(amount: int) -> int:
+	run_coins += maxi(amount, 0)
+	return run_coins
 
 
 func get_score() -> int:

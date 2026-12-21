@@ -7,7 +7,7 @@ const CREAM: Color = Color(0.961, 0.914, 0.800, 1.0)
 static var _cache: Dictionary = {}
 
 
-static func _from_ascii(rows: PackedStringArray, palette: Dictionary) -> ImageTexture:
+static func from_ascii(rows: PackedStringArray, palette: Dictionary) -> ImageTexture:
 	var h: int = rows.size()
 	var w: int = rows[0].length() if h > 0 else 1
 	var img: Image = Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
@@ -25,31 +25,7 @@ static func _from_ascii(rows: PackedStringArray, palette: Dictionary) -> ImageTe
 
 
 static func get_car_sprite() -> ImageTexture:
-	var key: String = "player_car"
-	if _cache.has(key):
-		return _cache[key]
-	var rows: PackedStringArray = PackedStringArray([
-		"...###......###...",
-		".##ttt######ttt##.",
-		"#ddrrrrrrrrrrrry#.",
-		"#dwwrrrwwwlrrrry#.",
-		"#dwwrrrwwwlrrrrr##",
-		"#dccccrwwwlccccc##",
-		"#dwwrrrwwwlrrrrr##",
-		"#dwwrrrwwwlrrrry#.",
-		"#ddrrrrrrrrrrrry#.",
-		".##ttt######ttt##.",
-		"...###......###...",
-	])
-	var pal: Dictionary = {
-		"r": Color(0.851, 0.220, 0.161), "d": Color(0.600, 0.129, 0.094),
-		"c": CREAM, "w": Color(0.239, 0.349, 0.420),
-		"l": Color(0.525, 0.655, 0.741), "t": Color(0.133, 0.110, 0.102),
-		"y": Color(1.000, 0.878, 0.400),
-	}
-	var tex: ImageTexture = _from_ascii(rows, pal)
-	_cache[key] = tex
-	return tex
+	return CarCatalog.get_sprite(CarCatalog.DEFAULT_CAR_ID)
 
 
 static func get_missile_sprite(tint: Color) -> ImageTexture:
@@ -69,7 +45,7 @@ static func get_missile_sprite(tint: Color) -> ImageTexture:
 		"t": tint, "b": tint.lightened(0.45),
 		"s": Color(0.902, 0.875, 0.816), "c": Color(0.290, 0.216, 0.157),
 	}
-	var tex: ImageTexture = _from_ascii(rows, pal)
+	var tex: ImageTexture = from_ascii(rows, pal)
 	_cache[key] = tex
 	return tex
 
@@ -151,6 +127,75 @@ static func get_pickup_sprite(pickup_type: int) -> ImageTexture:
 				"y": Color(0.949, 0.788, 0.161), "g": Color(0.320, 0.290, 0.260), "c": CREAM,
 			}
 
-	var tex: ImageTexture = _from_ascii(rows, pal)
+	var tex: ImageTexture = from_ascii(rows, pal)
+	_cache[key] = tex
+	return tex
+
+
+static func get_coin_frame(frame_idx: int) -> ImageTexture:
+	var f: int = posmod(frame_idx, 4)
+	var key: String = "coin_%d" % f
+	if _cache.has(key):
+		return _cache[key]
+	var rows: PackedStringArray
+	match f:
+		1:
+			rows = PackedStringArray([
+				"...####...",
+				"..#yyyo#..",
+				".#ycoyyo#.",
+				".#ycoyyo#.",
+				".#ycoyyo#.",
+				".#ycoyyo#.",
+				".#ycoyyo#.",
+				".#yyoooo#.",
+				"..#oooo#..",
+				"...####...",
+			])
+		2:
+			rows = PackedStringArray([
+				"...####...",
+				"...#yc#...",
+				"...#yc#...",
+				"...#yy#...",
+				"...#yy#...",
+				"...#yo#...",
+				"...#yo#...",
+				"...#oo#...",
+				"...#oo#...",
+				"...####...",
+			])
+		3:
+			rows = PackedStringArray([
+				"...####...",
+				"..#oyyy#..",
+				".#oyyocy#.",
+				".#oyyocy#.",
+				".#oyyocy#.",
+				".#oyyocy#.",
+				".#oyyocy#.",
+				".#ooooyy#.",
+				"..#oooo#..",
+				"...####...",
+			])
+		_:
+			rows = PackedStringArray([
+				"..######..",
+				".#yyyyyy#.",
+				"#yycyyoyo#",
+				"#ycoyyyoo#",
+				"#ycoyyyoo#",
+				"#ycoyyyoo#",
+				"#ycoyyyoo#",
+				"#yyoooooy#",
+				".#oooooo#.",
+				"..######..",
+			])
+	var pal: Dictionary = {
+		"y": Color(0.949, 0.788, 0.161),
+		"o": Color(0.910, 0.416, 0.090),
+		"c": CREAM,
+	}
+	var tex: ImageTexture = from_ascii(rows, pal)
 	_cache[key] = tex
 	return tex

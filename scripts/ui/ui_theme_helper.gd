@@ -71,12 +71,14 @@ static func style_button(btn: Button, accent: Color, font_size: int = 20, min_he
 	btn.add_theme_stylebox_override("normal", make_button(border_col, normal_bg, 0, 3))
 	btn.add_theme_stylebox_override("hover", make_button(COL_CREAM, hover_bg, 0, 3))
 	btn.add_theme_stylebox_override("pressed", make_button(COL_CREAM, press_bg, 0, 3))
+	btn.add_theme_stylebox_override("disabled", make_button(border_col, normal_bg, 0, 3))
 
 	var is_light_fill: bool = filled and (accent.get_luminance() > 0.48)
 	var text_col: Color = COL_INK if is_light_fill else COL_CREAM
 	btn.add_theme_color_override("font_color", text_col)
 	btn.add_theme_color_override("font_hover_color", COL_INK if is_light_fill else Color.WHITE)
 	btn.add_theme_color_override("font_pressed_color", COL_INK if is_light_fill else Color.WHITE)
+	btn.add_theme_color_override("font_disabled_color", text_col)
 
 
 static func style_label(lbl: Label, font_size: int, color: Color, shadow_px: int = 2) -> void:
