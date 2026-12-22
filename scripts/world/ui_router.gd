@@ -7,6 +7,7 @@ var pause_menu: Control = null
 var game_over: Control = null
 var settings_panel: Control = null
 var garage_panel: Control = null
+var shop_panel: Control = null
 var revive_prompt: Control = null
 var touch_steer_overlay: Control = null
 var analog_stick: Control = null
@@ -14,6 +15,7 @@ var offscreen_indicators: Control = null
 
 var _settings_from_pause: bool = false
 var _garage_from_game_over: bool = false
+var _shop_return_target: String = "menu"
 
 
 func _init(
@@ -23,6 +25,7 @@ func _init(
 	p_over: Control,
 	p_settings: Control,
 	p_garage: Control,
+	p_shop: Control,
 	p_revive: Control,
 	p_touch: Control,
 	p_stick: Control,
@@ -34,25 +37,31 @@ func _init(
 	game_over = p_over
 	settings_panel = p_settings
 	garage_panel = p_garage
+	shop_panel = p_shop
 	revive_prompt = p_revive
 	touch_steer_overlay = p_touch
 	analog_stick = p_stick
 	offscreen_indicators = p_indicators
 	main_menu.garage_pressed.connect(open_garage.bind(false))
+	main_menu.shop_pressed.connect(open_shop.bind("menu"))
 	main_menu.settings_pressed.connect(open_settings.bind(false))
 	pause_menu.settings_pressed.connect(open_settings.bind(true))
 	game_over.garage_pressed.connect(open_garage.bind(true))
+	game_over.shop_pressed.connect(open_shop.bind("game_over"))
 	settings_panel.closed.connect(close_settings)
 	garage_panel.closed.connect(close_garage)
+	garage_panel.shop_pressed.connect(open_shop.bind("garage"))
+	shop_panel.closed.connect(close_shop)
 
 
-func set_panels(show_hud: bool, show_menu: bool, show_pause: bool, show_over: bool, show_settings: bool, show_garage: bool, show_revive: bool = false) -> void:
+func set_panels(show_hud: bool, show_menu: bool, show_pause: bool, show_over: bool, show_settings: bool, show_garage: bool, show_revive: bool = false, show_shop: bool = false) -> void:
 	hud.visible = show_hud
 	main_menu.visible = show_menu
 	pause_menu.visible = show_pause
 	game_over.visible = show_over
 	settings_panel.visible = show_settings
 	garage_panel.visible = show_garage
+	shop_panel.visible = show_shop
 	revive_prompt.visible = show_revive
 
 
@@ -142,7 +151,31 @@ func close_garage() -> void:
 		main_menu.visible = true
 
 
+func open_shop(return_target: String) -> void:
+	_shop_return_target = return_target
+	main_menu.visible = false
+	garage_panel.visible = false
+	game_over.visible = false
+	shop_panel.call("open_panel")
+
+
+func close_shop() -> void:
+	shop_panel.visible = false
+	if _shop_return_target == "garage":
+		garage_panel.call("refresh_wallet")
+		garage_panel.visible = true
+	elif _shop_return_target == "game_over":
+		game_over.call("refresh_wallet", SaveManager.coins)
+		game_over.visible = true
+	else:
+		main_menu.call("refresh_stats")
+		main_menu.visible = true
+
+
 func close_active_modal() -> bool:
+	if shop_panel.visible:
+		close_shop()
+		return true
 	if settings_panel.visible:
 		close_settings()
 		return true

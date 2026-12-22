@@ -1,6 +1,7 @@
 class_name CombatFeedback
 extends RefCounted
 
+var is_active: bool = false
 var _score: ScoreTracker = null
 var _effects: EffectsSpawner = null
 var _coin_manager: Node2D = null
@@ -21,6 +22,8 @@ func _init(p_score: ScoreTracker, p_effects: EffectsSpawner, p_coin_manager: Nod
 
 
 func _on_missile_collision_kill(pos: Vector2, color: Color, base_points: int) -> void:
+	if not is_active:
+		return
 	var pts: int = _score.record_combo_kill(base_points)
 	var label_txt: String = "+%d x%d!" % [pts, _score.combo] if _score.combo > 1 else "+%d" % pts
 	_effects.play_kill_feedback(pos, color, label_txt, UIThemeHelper.COL_GOLD, 74.0, 0.44, 24, _score.combo, 0.32, 25, 0.95, 0.08)
@@ -28,6 +31,8 @@ func _on_missile_collision_kill(pos: Vector2, color: Color, base_points: int) ->
 
 
 func _on_missile_destroyed(pos: Vector2, color: Color, cause: String, base_points: int) -> void:
+	if not is_active:
+		return
 	if cause == "obstacle":
 		var pts: int = _score.record_combo_kill(base_points)
 		_effects.play_kill_feedback(pos, color, "BAIT +%d" % pts, UIThemeHelper.COL_GREEN, 52.0, 0.36, 22, _score.combo, 0.24, 22, 1.0, 0.06)
@@ -41,11 +46,15 @@ func _on_missile_destroyed(pos: Vector2, color: Color, cause: String, base_point
 
 
 func _on_pickup_collected(pos: Vector2, _type: int, label_txt: String, color: Color, bonus: int) -> void:
+	if not is_active:
+		return
 	_score.add_bonus(bonus)
 	_effects.play_pickup_feedback(pos, label_txt, color)
 
 
 func _on_coin_collected(pos: Vector2, amount: int) -> void:
+	if not is_active:
+		return
 	var run_total: int = _score.add_coins(amount)
 	SaveManager.add_coins(amount)
 	_hud.call("set_coins", run_total)
@@ -53,4 +62,6 @@ func _on_coin_collected(pos: Vector2, amount: int) -> void:
 
 
 func _on_shield_broken(pos: Vector2) -> void:
+	if not is_active:
+		return
 	_effects.spawn_explosion(pos, UIThemeHelper.COL_BLUE, 110.0, 0.45)

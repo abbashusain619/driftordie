@@ -3,8 +3,10 @@ extends Control
 signal retry_pressed()
 signal double_coins_pressed()
 signal garage_pressed()
+signal shop_pressed()
 signal main_menu_pressed()
 
+var _safe_margin: MarginContainer = null
 var _cause_lbl: Label = null
 var _new_best_lbl: Label = null
 var _score_val: Label = null
@@ -14,13 +16,29 @@ var _kills_val: Label = null
 var _combo_val: Label = null
 var _coins_val: Label = null
 var _double_btn: Button = null
+var _retry_btn: Button = null
+var _garage_btn: Button = null
+var _shop_btn: Button = null
+var _menu_btn: Button = null
 var _last_run_coins: int = 0
+var _double_claimed: bool = false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
+	_apply_safe_area()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_apply_safe_area()
+
+
+func _apply_safe_area() -> void:
+	if _safe_margin != null:
+		UIThemeHelper.apply_safe_margins(_safe_margin, get_viewport_rect().size, 16)
 
 
 func _build_ui() -> void:
@@ -29,9 +47,12 @@ func _build_ui() -> void:
 	dim.color = Color(0.106, 0.078, 0.071, 0.72)
 	add_child(dim)
 
+	_safe_margin = MarginContainer.new()
+	_safe_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_safe_margin)
+
 	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	_safe_margin.add_child(center)
 
 	var card: PanelContainer = PanelContainer.new()
 	card.custom_minimum_size = Vector2(390.0, 0.0)
@@ -89,38 +110,50 @@ func _build_ui() -> void:
 	)
 	box.add_child(_double_btn)
 
-	var retry_btn: Button = Button.new()
-	retry_btn.text = "RETRY"
-	UIThemeHelper.style_button(retry_btn, UIThemeHelper.COL_RED, 22, 62.0, true)
-	retry_btn.pressed.connect(func() -> void:
+	_retry_btn = Button.new()
+	_retry_btn.text = "RETRY"
+	UIThemeHelper.style_button(_retry_btn, UIThemeHelper.COL_RED, 22, 62.0, true)
+	_retry_btn.pressed.connect(func() -> void:
 		AudioManager.play("ui_click")
 		retry_pressed.emit()
 	)
-	box.add_child(retry_btn)
+	box.add_child(_retry_btn)
 
 	var nav_row: HBoxContainer = HBoxContainer.new()
 	nav_row.add_theme_constant_override("separation", 10)
 	box.add_child(nav_row)
 
-	var garage_btn: Button = Button.new()
-	garage_btn.text = "GARAGE"
-	garage_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UIThemeHelper.style_button(garage_btn, UIThemeHelper.COL_GOLD, 18, 56.0, false)
-	garage_btn.pressed.connect(func() -> void:
+	_garage_btn = Button.new()
+	_garage_btn.text = "GARAGE"
+	_garage_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIThemeHelper.style_button(_garage_btn, UIThemeHelper.COL_GOLD, 15, 54.0, false)
+	_garage_btn.pressed.connect(func() -> void:
 		AudioManager.play("ui_click")
 		garage_pressed.emit()
 	)
-	nav_row.add_child(garage_btn)
+	nav_row.add_child(_garage_btn)
 
-	var menu_btn: Button = Button.new()
-	menu_btn.text = "TITLE"
-	menu_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UIThemeHelper.style_button(menu_btn, UIThemeHelper.COL_CREAM, 18, 56.0, false)
-	menu_btn.pressed.connect(func() -> void:
+	_shop_btn = Button.new()
+	_shop_btn.text = "SHOP"
+	_shop_btn.icon = ShopSprites.get_icon("bag")
+	_shop_btn.expand_icon = true
+	_shop_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIThemeHelper.style_button(_shop_btn, UIThemeHelper.COL_GREEN, 15, 54.0, true)
+	_shop_btn.pressed.connect(func() -> void:
+		AudioManager.play("ui_click")
+		shop_pressed.emit()
+	)
+	nav_row.add_child(_shop_btn)
+
+	_menu_btn = Button.new()
+	_menu_btn.text = "HOME"
+	_menu_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIThemeHelper.style_button(_menu_btn, UIThemeHelper.COL_CREAM, 15, 54.0, false)
+	_menu_btn.pressed.connect(func() -> void:
 		AudioManager.play("ui_click")
 		main_menu_pressed.emit()
 	)
-	nav_row.add_child(menu_btn)
+	nav_row.add_child(_menu_btn)
 
 
 func _add_stat_row(grid: GridContainer, label_text: String, val_color: Color) -> Label:
@@ -140,6 +173,7 @@ func _add_stat_row(grid: GridContainer, label_text: String, val_color: Color) ->
 
 func show_results(cause: String, score: int, best_score: int, survival_time: float, kills: int, max_combo: int, is_new_best: bool, run_coins: int = 0, total_coins: int = 0) -> void:
 	_last_run_coins = run_coins
+	_double_claimed = false
 	if _cause_lbl != null:
 		_cause_lbl.text = "HIT: %s" % cause
 	if _new_best_lbl != null:
@@ -165,6 +199,7 @@ func refresh_wallet(total_coins: int) -> void:
 func set_double_coins_available(run_coins: int, available: bool) -> void:
 	if _double_btn == null:
 		return
+	_double_claimed = false
 	var show_btn: bool = available and run_coins >= 5
 	_double_btn.visible = show_btn
 	if show_btn:
@@ -173,8 +208,22 @@ func set_double_coins_available(run_coins: int, available: bool) -> void:
 		UIThemeHelper.style_button(_double_btn, UIThemeHelper.COL_GOLD, 17, 54.0, true)
 
 
+func set_waiting_for_ad(waiting: bool) -> void:
+	if _retry_btn != null:
+		_retry_btn.disabled = waiting
+	if _garage_btn != null:
+		_garage_btn.disabled = waiting
+	if _shop_btn != null:
+		_shop_btn.disabled = waiting
+	if _menu_btn != null:
+		_menu_btn.disabled = waiting
+	if _double_btn != null:
+		_double_btn.disabled = waiting or _double_claimed
+
+
 func mark_double_coins_claimed(new_run_coins: int, total_coins: int) -> void:
 	_last_run_coins = new_run_coins
+	_double_claimed = true
 	refresh_wallet(total_coins)
 	if _double_btn != null:
 		_double_btn.visible = true

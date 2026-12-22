@@ -1,6 +1,7 @@
 class_name CarSprites
 extends RefCounted
 
+const CarSpritesProScript: GDScript = preload("res://scripts/utilities/car_sprites_pro.gd")
 const INK: Color = Color(0.106, 0.078, 0.071, 1.0)
 const CREAM: Color = Color(0.961, 0.914, 0.800, 1.0)
 const TIRE: Color = Color(0.133, 0.110, 0.102, 1.0)
@@ -28,6 +29,8 @@ static func get_sprite(car_id: String) -> ImageTexture:
 			tex = _build_armored()
 		"formula":
 			tex = _build_formula()
+		"drift_jdm", "police", "monster", "supercar", "hyper":
+			tex = CarSpritesProScript.call("build_sprite", car_id) as ImageTexture
 		_:
 			tex = _build_rally()
 	_cache[car_id] = tex

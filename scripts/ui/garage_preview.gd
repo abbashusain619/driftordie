@@ -7,7 +7,7 @@ const KERB_CREAM: Color = Color(0.961, 0.914, 0.800, 1.0)
 const CAR_DRAW_SCALE: float = 3.2
 
 var _car_id: String = CarCatalog.DEFAULT_CAR_ID
-var _index_text: String = "1 / 5"
+var _index_text: String = "1 / 10"
 var _status_text: String = "EQUIPPED"
 var _status_color: Color = Color(0.243, 0.537, 0.282, 1.0)
 var _has_shield_perk: bool = false
@@ -31,7 +31,7 @@ func set_car(car_id: String, index_text: String, status_text: String, status_col
 
 
 func _process(delta: float) -> void:
-	if not visible:
+	if not is_visible_in_tree():
 		return
 	_time += delta
 	queue_redraw()
@@ -104,7 +104,7 @@ func _draw() -> void:
 	draw_texture_rect(tex, Rect2(car_pos + Vector2(5.0, 7.0), draw_sz), false, Color(0.06, 0.04, 0.04, 0.52))
 	draw_texture_rect(tex, Rect2(car_pos, draw_sz), false, Color.WHITE)
 
-	# Live rotating shield preview for Armored Rig
+	# Live rotating shield preview for shield-perk cars
 	if _has_shield_perk:
 		var spin: float = _time * 2.0
 		for i in 4:
@@ -115,11 +115,13 @@ func _draw() -> void:
 			draw_arc(center + Vector2(0.0, bob_y), 52.0, a0 + 0.14, a1 - 0.14, 4, KERB_CREAM, 1.5, false)
 
 	# Clean index tag (top-left) and status pill (top-right)
-	var font: SystemFont = UIThemeHelper.get_retro_font()
-	draw_rect(Rect2(8.0, 14.0, 52.0, 18.0), Color(0.106, 0.078, 0.071, 0.86))
-	draw_string(font, Vector2(14.0, 28.0), _index_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, KERB_CREAM)
+	var font: Font = UIThemeHelper.get_retro_font()
+	var idx_w: float = maxf(52.0, font.get_string_size(_index_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 14.0)
+	var idx_rect: Rect2 = Rect2(8.0, 14.0, idx_w, 18.0)
+	draw_rect(idx_rect, Color(0.106, 0.078, 0.071, 0.86))
+	draw_string(font, Vector2(idx_rect.position.x, 28.0), _index_text, HORIZONTAL_ALIGNMENT_CENTER, idx_w, 11, KERB_CREAM)
 
-	var pill_w: float = maxf(68.0, float(_status_text.length()) * 8.0 + 14.0)
+	var pill_w: float = maxf(68.0, font.get_string_size(_status_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 14.0)
 	var pill_rect: Rect2 = Rect2(w - pill_w - 8.0, 14.0, pill_w, 18.0)
 	draw_rect(pill_rect, _status_color)
 	draw_rect(pill_rect, UIThemeHelper.COL_INK, false, 2.0)

@@ -92,6 +92,30 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 
+func cancel_warning_in_radius(origin: Vector2, radius: float) -> void:
+	if not _warning_active:
+		return
+	var remaining: int = 0
+	for child in get_children():
+		if not child.is_in_group("barrage_missile") or not (child is BaseMissile):
+			continue
+		var missile: BaseMissile = child as BaseMissile
+		if missile.is_destroyed or missile.is_dying:
+			continue
+		var start_p: Vector2 = missile.global_position
+		var end_p: Vector2 = start_p + missile.global_transform.x * LASER_LENGTH
+		var closest_pt: Vector2 = Geometry2D.get_closest_point_to_segment(origin, start_p, end_p)
+		if closest_pt.distance_to(origin) <= radius:
+			var emit_pos: Vector2 = start_p if start_p.distance_to(origin) <= radius else closest_pt
+			GameEvents.missile_destroyed.emit(emit_pos, missile.missile_color, "emp", missile.score_value)
+			missile.call("_destroy_silently")
+		else:
+			remaining += 1
+	if remaining == 0:
+		_warning_active = false
+		queue_redraw()
+
+
 func _draw() -> void:
 	if not _warning_active:
 		return

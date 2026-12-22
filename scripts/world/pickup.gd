@@ -43,7 +43,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _on_body_entered(body: Node2D) -> void:
-	if _collected or not body.is_in_group("player"):
+	if _collected or not body.is_in_group("player") or not bool(body.get("is_active")):
 		return
 	_collected = true
 	set_deferred("monitoring", false)

@@ -96,11 +96,16 @@ const GLYPHS: Dictionary = {
 }
 
 var _sheen_time: float = 0.0
+var _was_sheen_active: bool = true
+var _top_cells: Array[Dictionary] = []
+var _sub_cells: Array[Dictionary] = []
+var _cached_size: Vector2 = Vector2(-1.0, -1.0)
 
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(440.0, 186.0)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rebuild_cell_cache()
 	queue_redraw()
 
 
@@ -108,17 +113,36 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_sheen_time = fmod(_sheen_time + delta, SHEEN_CYCLE)
-	queue_redraw()
+	var sheen_active: bool = _sheen_time < 1.05
+	if sheen_active or _was_sheen_active:
+		_was_sheen_active = sheen_active
+		queue_redraw()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
+		_rebuild_cell_cache()
 		queue_redraw()
 
 
-func _draw() -> void:
+func _rebuild_cell_cache() -> void:
+	_cached_size = size
 	var top_w: float = float(_measure_word_cols("DRIFT") * TOP_PIXEL_SIZE) + 7.0 * SHEAR_STEP
 	var sub_w: float = float(_measure_word_cols("OR DIE") * SUB_PIXEL_SIZE) + 7.0 * SHEAR_STEP
+	var top_h: float = float(8 * TOP_PIXEL_SIZE)
+	var sub_h: float = float(8 * SUB_PIXEL_SIZE)
+	var line_gap: float = 12.0
+	var flag_gap: float = 12.0
+	var flag_h: float = 22.0
+	var total_h: float = top_h + line_gap + sub_h + flag_gap + flag_h
+	var start_y: float = floor((size.y - total_h) * 0.5)
+	_top_cells = _build_word_cells("DRIFT", floor((size.x - top_w) * 0.5), start_y, TOP_PIXEL_SIZE)
+	_sub_cells = _build_word_cells("OR DIE", floor((size.x - sub_w) * 0.5), start_y + top_h + line_gap, SUB_PIXEL_SIZE)
+
+
+func _draw() -> void:
+	if size != _cached_size:
+		_rebuild_cell_cache()
 	var top_h: float = float(8 * TOP_PIXEL_SIZE)
 	var sub_h: float = float(8 * SUB_PIXEL_SIZE)
 	var line_gap: float = 12.0
@@ -131,8 +155,8 @@ func _draw() -> void:
 	var sheen_active: bool = _sheen_time < 1.05
 	var sheen_x: float = lerpf(-40.0, size.x + 60.0, sheen_norm)
 
-	_draw_word("DRIFT", floor((size.x - top_w) * 0.5), start_y, TOP_PIXEL_SIZE, sheen_active, sheen_x)
-	_draw_word("OR DIE", floor((size.x - sub_w) * 0.5), start_y + top_h + line_gap, SUB_PIXEL_SIZE, sheen_active, sheen_x)
+	_draw_cached_cells(_top_cells, TOP_PIXEL_SIZE, sheen_active, sheen_x)
+	_draw_cached_cells(_sub_cells, SUB_PIXEL_SIZE, sheen_active, sheen_x)
 	_draw_checkered_bar(start_y + top_h + line_gap + sub_h + flag_gap, minf(size.x - 36.0, 352.0))
 
 
@@ -146,7 +170,7 @@ func _measure_word_cols(word: String) -> int:
 	return cols
 
 
-func _draw_word(word: String, start_x: float, base_y: float, px_size: int, sheen_active: bool, sheen_x: float) -> void:
+func _build_word_cells(word: String, start_x: float, base_y: float, px_size: int) -> Array[Dictionary]:
 	var cursor_x: float = start_x
 	var s: float = float(px_size)
 	var cells: Array[Dictionary] = []
@@ -164,6 +188,11 @@ func _draw_word(word: String, start_x: float, base_y: float, px_size: int, sheen
 						"row": r,
 					})
 		cursor_x += float(w + 1) * s
+	return cells
+
+
+func _draw_cached_cells(cells: Array[Dictionary], px_size: int, sheen_active: bool, sheen_x: float) -> void:
+	var s: float = float(px_size)
 
 	# Pass 1: Deep hard ink extrusion & 2px crisp outline
 	for cell in cells:

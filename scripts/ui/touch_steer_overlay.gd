@@ -33,6 +33,8 @@ func reset_input() -> void:
 
 
 func _process(delta: float) -> void:
+	if not is_enabled or get_tree().paused:
+		return
 	if _hint_timer > 0.0:
 		_hint_timer = maxf(_hint_timer - delta, 0.0)
 		queue_redraw()
@@ -106,7 +108,8 @@ func _draw() -> void:
 	if _hint_timer < 1.2 and int(_hint_timer * 10.0) % 2 == 1:
 		return
 
-	var mid_y: float = size.y - 106.0
+	var bottom_inset: float = float(UIThemeHelper.get_safe_insets(size)["bottom"])
+	var mid_y: float = size.y - 106.0 - bottom_inset
 	var mid_x: float = size.x * 0.5
 	var tag_size: Vector2 = Vector2(102.0, 40.0)
 	var left_rect: Rect2 = Rect2(Vector2(mid_x - 144.0, mid_y - 20.0), tag_size)

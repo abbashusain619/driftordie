@@ -19,18 +19,24 @@ const ANDROID_REWARDED_LIVE_ID: String = "ca-app-pub-2928622971101469/4438466976
 const IOS_INTERSTITIAL_LIVE_ID: String = ""
 const IOS_REWARDED_LIVE_ID: String = ""
 
-const INTERSTITIAL_EVERY_N_RUNS: int = 3
+const INTERSTITIAL_EVERY_N_RUNS: int = 4
 const INTERSTITIAL_COOLDOWN_SEC: float = 90.0
 const MIN_RUN_TIME_FOR_INTERSTITIAL: float = 15.0
+const NATIVE_RESUME_TIMEOUT_MSEC: int = 3000
+const NATIVE_OPEN_TIMEOUT_MSEC: int = 15000
 
 var _mock_overlay: CanvasLayer = null
 var _native_adapter: RefCounted = null
 var _is_showing: bool = false
+var _privacy_form_open: bool = false
 var _active_ad_type: String = ""
 var _active_reward_id: String = ""
 var _runs_since_interstitial: int = 0
 var _rewarded_watched_this_run: bool = false
 var _last_ad_sec: float = -999.0
+var _ad_started_msec: int = 0
+var _left_app_for_ad: bool = false
+var _resumed_msec: int = 0
 
 
 func _ready() -> void:
@@ -40,6 +46,26 @@ func _ready() -> void:
 		_mock_overlay = MockAdOverlayScript.new() as CanvasLayer
 		_mock_overlay.connect("completed", _on_ad_finished)
 		add_child(_mock_overlay)
+
+
+func _notification(what: int) -> void:
+	if not _is_showing or _native_adapter == null:
+		return
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		_left_app_for_ad = true
+		_resumed_msec = 0
+	elif what == NOTIFICATION_APPLICATION_RESUMED and _left_app_for_ad:
+		_resumed_msec = Time.get_ticks_msec()
+
+
+func _process(_delta: float) -> void:
+	if not _is_showing or _native_adapter == null:
+		return
+	var now_msec: int = Time.get_ticks_msec()
+	if _resumed_msec > 0 and now_msec - _resumed_msec >= NATIVE_RESUME_TIMEOUT_MSEC:
+		_on_ad_finished(false)
+	elif not _left_app_for_ad and _ad_started_msec > 0 and now_msec - _ad_started_msec >= NATIVE_OPEN_TIMEOUT_MSEC:
+		_on_ad_finished(false)
 
 
 func _detect_native_plugin() -> void:
@@ -56,12 +82,6 @@ func _detect_native_plugin() -> void:
 
 func _can_use_mock() -> bool:
 	return _native_adapter == null and (OS.is_debug_build() or not OS.has_feature("mobile"))
-
-
-func get_app_id() -> String:
-	if USE_TEST_AD_UNITS or OS.is_debug_build():
-		return ANDROID_APP_TEST_ID
-	return ANDROID_APP_LIVE_ID
 
 
 func get_interstitial_unit_id() -> String:
@@ -85,11 +105,11 @@ func notify_run_started() -> void:
 
 
 func is_ad_showing() -> bool:
-	return _is_showing
+	return _is_showing or _privacy_form_open
 
 
 func is_rewarded_ready() -> bool:
-	if _is_showing:
+	if is_ad_showing():
 		return false
 	if _native_adapter != null:
 		return _is_native_rewarded_ready()
@@ -97,11 +117,27 @@ func is_rewarded_ready() -> bool:
 
 
 func is_interstitial_ready() -> bool:
-	if _is_showing:
+	if is_ad_showing():
 		return false
 	if _native_adapter != null:
 		return _is_native_interstitial_ready()
 	return _can_use_mock() and _mock_overlay != null
+
+
+func is_privacy_options_required() -> bool:
+	return _native_adapter != null and bool(_native_adapter.call("is_privacy_options_required"))
+
+
+func show_privacy_options() -> void:
+	if _native_adapter == null or _is_showing or _privacy_form_open:
+		return
+	_privacy_form_open = true
+	AudioManager.set_ad_muted(true)
+	_native_adapter.call("show_privacy_options", func() -> void:
+		_privacy_form_open = false
+		AudioManager.set_ad_muted(false)
+		GameEvents.settings_changed.emit()
+	)
 
 
 func show_rewarded(reward_id: String) -> bool:
@@ -110,21 +146,24 @@ func show_rewarded(reward_id: String) -> bool:
 	_is_showing = true
 	_active_ad_type = "rewarded"
 	_active_reward_id = reward_id
+	_ad_started_msec = Time.get_ticks_msec()
+	_left_app_for_ad = false
+	_resumed_msec = 0
 	AudioManager.set_ad_muted(true)
 	if _native_adapter != null:
 		if _show_native_ad("rewarded"):
 			return true
-		_is_showing = false
-		_active_ad_type = ""
-		_active_reward_id = ""
+		_reset_ad_state()
 		AudioManager.set_ad_muted(false)
 		return false
-	var label_txt: String = "SECOND CHANCE REVIVE" if reward_id == "revive" else "2X RUN COINS"
+	var label_txt: String = "SECOND CHANCE REVIVE" if reward_id == "revive" else ("+50 FREE COINS" if reward_id == "shop_coins" else "2X RUN COINS")
 	_mock_overlay.call("show_mock", "rewarded", label_txt, 2.0)
 	return true
 
 
 func maybe_show_interstitial(survival_time: float) -> bool:
+	if SaveManager.ads_removed:
+		return false
 	_runs_since_interstitial += 1
 	if survival_time < MIN_RUN_TIME_FOR_INTERSTITIAL:
 		return false
@@ -142,24 +181,35 @@ func maybe_show_interstitial(survival_time: float) -> bool:
 	_is_showing = true
 	_active_ad_type = "interstitial"
 	_active_reward_id = ""
+	_ad_started_msec = Time.get_ticks_msec()
+	_left_app_for_ad = false
+	_resumed_msec = 0
 	AudioManager.set_ad_muted(true)
 	if _native_adapter != null:
 		if _show_native_ad("interstitial"):
 			return true
-		_is_showing = false
-		_active_ad_type = ""
+		_reset_ad_state()
 		AudioManager.set_ad_muted(false)
 		return false
 	_mock_overlay.call("show_mock", "interstitial", "", 2.0)
 	return true
 
 
-func _on_ad_finished(rewarded: bool) -> void:
-	var ad_type: String = _active_ad_type
-	var reward_id: String = _active_reward_id
+func _reset_ad_state() -> void:
 	_is_showing = false
 	_active_ad_type = ""
 	_active_reward_id = ""
+	_ad_started_msec = 0
+	_left_app_for_ad = false
+	_resumed_msec = 0
+
+
+func _on_ad_finished(rewarded: bool) -> void:
+	if not _is_showing:
+		return
+	var ad_type: String = _active_ad_type
+	var reward_id: String = _active_reward_id
+	_reset_ad_state()
 	_last_ad_sec = float(Time.get_ticks_msec()) * 0.001
 	AudioManager.set_ad_muted(false)
 	if ad_type == "rewarded" and rewarded:

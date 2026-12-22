@@ -3,11 +3,11 @@ extends Node2D
 @onready var label: Label = $Label
 
 var _initialized: bool = false
+var _animated: bool = false
 
 
 func _ready() -> void:
-	if not _initialized:
-		_animate()
+	pass
 
 
 func setup(text: String, color: Color, font_size: int = 22) -> void:
@@ -20,6 +20,9 @@ func setup(text: String, color: Color, font_size: int = 22) -> void:
 
 
 func _animate() -> void:
+	if _animated:
+		return
+	_animated = true
 	scale = Vector2(0.75, 0.75)
 	var tween: Tween = create_tween()
 	tween.set_parallel(true)

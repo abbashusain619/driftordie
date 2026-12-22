@@ -9,6 +9,8 @@ const ORANGE: Color = Color(0.910, 0.416, 0.090, 1.0)
 const RED: Color = Color(0.722, 0.161, 0.118, 1.0)
 const SMOKE: Color = Color(0.361, 0.314, 0.282, 1.0)
 
+var _tint_color: Color = ORANGE
+var _setup_called: bool = false
 var _max_radius: float = 54.0
 var _duration: float = 0.42
 var _elapsed: float = 0.0
@@ -22,13 +24,18 @@ func _ready() -> void:
 		var ang: float = (TAU / float(count)) * float(i) + randf_range(-0.35, 0.35)
 		_puff_offsets.append(Vector2.from_angle(ang) * randf_range(0.28, 0.56))
 		_puff_scales.append(randf_range(0.38, 0.58))
-	_configure_particles()
+	if _setup_called:
+		_configure_particles()
 	queue_redraw()
 
 
-func setup(_color: Color, max_radius: float = 54.0, duration: float = 0.42) -> void:
+func setup(color: Color, max_radius: float = 54.0, duration: float = 0.42, run_while_paused: bool = false) -> void:
+	_tint_color = color
 	_max_radius = maxf(max_radius, 18.0)
 	_duration = maxf(duration, 0.18)
+	_setup_called = true
+	if run_while_paused:
+		process_mode = Node.PROCESS_MODE_ALWAYS
 	if is_node_ready():
 		_configure_particles()
 	queue_redraw()
@@ -37,13 +44,14 @@ func setup(_color: Color, max_radius: float = 54.0, duration: float = 0.42) -> v
 func _configure_particles() -> void:
 	if sparks == null:
 		return
-	sparks.color = ORANGE
+	sparks.color = _tint_color
 	sparks.lifetime = _duration * 0.95
 	sparks.initial_velocity_min = _max_radius * 2.0
 	sparks.initial_velocity_max = _max_radius * 4.2
 	sparks.scale_amount_min = 3.0
 	sparks.scale_amount_max = 6.0
 	sparks.one_shot = true
+	sparks.restart()
 	sparks.emitting = true
 
 
@@ -58,16 +66,17 @@ func _draw() -> void:
 	var t: float = clampf(_elapsed / _duration, 0.0, 1.0)
 	var expand: float = 1.0 - pow(1.0 - t, 2.2)
 
-	# Classic stepped color progression: cream -> gold -> orange -> red -> dark smoke
+	# Stepped arcade color progression (tinted for cool bursts like shield break)
 	var fill_col: Color = CREAM
+	var is_cool: bool = _tint_color.b > _tint_color.r + 0.2
 	if t > 0.72:
 		fill_col = SMOKE
 	elif t > 0.50:
-		fill_col = RED
+		fill_col = _tint_color.darkened(0.35) if is_cool else RED
 	elif t > 0.28:
-		fill_col = ORANGE
+		fill_col = _tint_color if is_cool else ORANGE
 	elif t > 0.12:
-		fill_col = GOLD
+		fill_col = _tint_color.lightened(0.32) if is_cool else GOLD
 
 	var alpha: float = 1.0 if t < 0.75 else (1.0 - (t - 0.75) / 0.25)
 	fill_col.a = alpha

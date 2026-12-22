@@ -12,16 +12,22 @@ const COL_BLUE: Color = Color(0.184, 0.431, 0.651, 1.0)
 const COL_MUTED: Color = Color(0.651, 0.588, 0.478, 1.0)
 const COL_TEXT: Color = Color(0.961, 0.914, 0.800, 1.0)
 
-static var _retro_font: SystemFont = null
+const RETRO_FONT_PATH: String = "res://assets/fonts/drift_arcade.ttf"
+
+static var _retro_font: Font = null
 
 
-static func get_retro_font() -> SystemFont:
+static func get_retro_font() -> Font:
 	if _retro_font == null:
-		var f: SystemFont = SystemFont.new()
-		f.font_names = PackedStringArray(["DejaVu Sans Mono", "Liberation Mono", "Courier New", "monospace"])
-		f.font_weight = 700
-		f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
-		_retro_font = f
+		var loaded: Font = load(RETRO_FONT_PATH) as Font
+		if loaded != null:
+			_retro_font = loaded
+		else:
+			var f: SystemFont = SystemFont.new()
+			f.font_names = PackedStringArray(["DejaVu Sans Mono", "Liberation Mono", "Courier New", "monospace"])
+			f.font_weight = 700
+			f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+			_retro_font = f
 	return _retro_font
 
 
@@ -63,20 +69,22 @@ static func style_button(btn: Button, accent: Color, font_size: int = 20, min_he
 	btn.add_theme_font_override("font", get_retro_font())
 	btn.add_theme_font_size_override("font_size", font_size)
 
+	var is_mobile: bool = OS.has_feature("mobile")
 	var normal_bg: Color = accent if filled else Color(COL_INK.r, COL_INK.g, COL_INK.b, 0.94)
 	var border_col: Color = COL_CREAM if filled else accent
-	var hover_bg: Color = accent.lightened(0.14) if filled else accent.darkened(0.45)
+	var hover_bg: Color = normal_bg if is_mobile else (accent.lightened(0.14) if filled else COL_INK.lightened(0.14))
+	var hover_border: Color = border_col if is_mobile else COL_CREAM
 	var press_bg: Color = accent.darkened(0.18) if filled else accent
 
 	btn.add_theme_stylebox_override("normal", make_button(border_col, normal_bg, 0, 3))
-	btn.add_theme_stylebox_override("hover", make_button(COL_CREAM, hover_bg, 0, 3))
+	btn.add_theme_stylebox_override("hover", make_button(hover_border, hover_bg, 0, 3))
 	btn.add_theme_stylebox_override("pressed", make_button(COL_CREAM, press_bg, 0, 3))
 	btn.add_theme_stylebox_override("disabled", make_button(border_col, normal_bg, 0, 3))
 
 	var is_light_fill: bool = filled and (accent.get_luminance() > 0.48)
 	var text_col: Color = COL_INK if is_light_fill else COL_CREAM
 	btn.add_theme_color_override("font_color", text_col)
-	btn.add_theme_color_override("font_hover_color", COL_INK if is_light_fill else Color.WHITE)
+	btn.add_theme_color_override("font_hover_color", text_col if is_mobile else (COL_INK if is_light_fill else Color.WHITE))
 	btn.add_theme_color_override("font_pressed_color", COL_INK if is_light_fill else Color.WHITE)
 	btn.add_theme_color_override("font_disabled_color", text_col)
 
@@ -115,6 +123,16 @@ static func format_time(seconds: float) -> String:
 	var mins: int = total / 60
 	var secs: int = total % 60
 	return "%02d:%02d" % [mins, secs]
+
+
+static func apply_safe_margins(margin: MarginContainer, viewport_size: Vector2, base_pad: int = 16) -> void:
+	if margin == null:
+		return
+	var insets: Dictionary = get_safe_insets(viewport_size)
+	margin.add_theme_constant_override("margin_top", base_pad + int(insets["top"]))
+	margin.add_theme_constant_override("margin_bottom", base_pad + int(insets["bottom"]))
+	margin.add_theme_constant_override("margin_left", base_pad + int(insets["left"]))
+	margin.add_theme_constant_override("margin_right", base_pad + int(insets["right"]))
 
 
 static func get_safe_insets(viewport_size: Vector2) -> Dictionary:

@@ -7,6 +7,7 @@ const INK: Color = Color(0.106, 0.078, 0.071, 1.0)
 const CREAM: Color = Color(0.961, 0.914, 0.800, 1.0)
 
 static var _cache: Dictionary = {}
+static var _shape_cache: Dictionary = {}
 
 
 static func get_spec(variant: int) -> Dictionary:
@@ -27,45 +28,53 @@ static func get_bounding_radius(variant: int) -> float:
 	return float(get_spec(variant)["bounding_radius"])
 
 
-static func _from_ascii(rows: PackedStringArray, palette: Dictionary) -> ImageTexture:
-	var h: int = rows.size()
-	var w: int = rows[0].length() if h > 0 else 1
-	var img: Image = Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
-	for y in h:
-		var row: String = rows[y]
-		for x in mini(row.length(), w):
-			var ch: String = row[x]
-			if ch == ".":
-				continue
-			elif ch == "#":
-				img.set_pixel(x, y, INK)
-			elif palette.has(ch):
-				img.set_pixel(x, y, palette[ch])
-	return ImageTexture.create_from_image(img)
-
-
-static func get_sprite(variant: int) -> ImageTexture:
+static func get_collision_shape(variant: int) -> Shape2D:
 	var v: int = posmod(variant, VARIANT_COUNT)
-	var key: String = "obs_%d" % v
+	if _shape_cache.has(v):
+		return _shape_cache[v] as Shape2D
+	var spec: Dictionary = get_spec(v)
+	var shape: Shape2D
+	if str(spec["shape"]) == "rect":
+		var rect: RectangleShape2D = RectangleShape2D.new()
+		rect.size = spec["size"]
+		shape = rect
+	else:
+		var circle: CircleShape2D = CircleShape2D.new()
+		circle.radius = float(spec["radius"])
+		shape = circle
+	_shape_cache[v] = shape
+	return shape
+
+
+static func get_sprite(variant: int, arena_id: String = ArenaCatalog.DEFAULT_ARENA_ID) -> ImageTexture:
+	var v: int = posmod(variant, VARIANT_COUNT)
+	var key_arena: String = arena_id if ArenaCatalog.is_valid_id(arena_id) else ArenaCatalog.DEFAULT_ARENA_ID
+	var key: String = "obs_%s_%d" % [key_arena, v]
 	if _cache.has(key):
 		return _cache[key]
+	var pal: Dictionary = ObstacleThemes.get_palette(v, key_arena)
 	var tex: ImageTexture
 	match v:
 		0:
-			tex = _build_mesa()
+			tex = _build_mesa(pal)
 		1:
-			tex = _build_roadblock()
+			tex = _build_roadblock(pal)
 		2:
-			tex = _build_wreck()
+			tex = _build_wreck(pal)
 		3:
-			tex = _build_cactus_cluster()
+			if key_arena == "tarmac":
+				tex = PixelSprites.from_ascii(ObstacleThemes.get_tire_stack_rows(), pal)
+			elif key_arena == "ice":
+				tex = PixelSprites.from_ascii(ObstacleThemes.get_crystal_cluster_rows(), pal)
+			else:
+				tex = _build_cactus_cluster(pal)
 		_:
-			tex = _build_barrels()
+			tex = _build_barrels(pal)
 	_cache[key] = tex
 	return tex
 
 
-static func _build_mesa() -> ImageTexture:
+static func _build_mesa(pal: Dictionary) -> ImageTexture:
 	var rows: PackedStringArray = PackedStringArray([
 		".......##########.........",
 		"....###hhhhhhhhhh###......",
@@ -90,15 +99,10 @@ static func _build_mesa() -> ImageTexture:
 		"..#p#...#pp##pp#...#p#....",
 		"...#.....##..##.....#.....",
 	])
-	var pal: Dictionary = {
-		"h": Color(0.902, 0.576, 0.361), "m": Color(0.788, 0.404, 0.235),
-		"d": Color(0.561, 0.231, 0.129), "s": Color(0.369, 0.137, 0.075),
-		"p": Color(0.722, 0.576, 0.384),
-	}
-	return _from_ascii(rows, pal)
+	return PixelSprites.from_ascii(rows, pal)
 
 
-static func _build_roadblock() -> ImageTexture:
+static func _build_roadblock(pal: Dictionary) -> ImageTexture:
 	var rows: PackedStringArray = PackedStringArray([
 		"##############################",
 		"#r#llllllllllllllllllllllll#r#",
@@ -113,16 +117,10 @@ static func _build_roadblock() -> ImageTexture:
 		"#r#dddddddddddddddddddddddd#r#",
 		"##############################",
 	])
-	var pal: Dictionary = {
-		"l": Color(0.761, 0.725, 0.659), "m": Color(0.580, 0.549, 0.494),
-		"d": Color(0.369, 0.341, 0.306), "y": Color(0.949, 0.788, 0.161),
-		"k": Color(0.149, 0.125, 0.118), "r": Color(0.851, 0.220, 0.161),
-		"c": CREAM,
-	}
-	return _from_ascii(rows, pal)
+	return PixelSprites.from_ascii(rows, pal)
 
 
-static func _build_wreck() -> ImageTexture:
+static func _build_wreck(pal: Dictionary) -> ImageTexture:
 	var rows: PackedStringArray = PackedStringArray([
 		".....###...........###....",
 		"...##www##.......##www##..",
@@ -139,16 +137,10 @@ static func _build_wreck() -> ImageTexture:
 		"....##www##.....##www##...",
 		"......###.........###.....",
 	])
-	var pal: Dictionary = {
-		"r": Color(0.651, 0.294, 0.165), "d": Color(0.431, 0.180, 0.102),
-		"t": Color(0.373, 0.490, 0.463), "g": Color(0.549, 0.659, 0.627),
-		"i": Color(0.141, 0.106, 0.094), "w": Color(0.180, 0.149, 0.137),
-		"c": Color(0.851, 0.725, 0.494),
-	}
-	return _from_ascii(rows, pal)
+	return PixelSprites.from_ascii(rows, pal)
 
 
-static func _build_cactus_cluster() -> ImageTexture:
+static func _build_cactus_cluster(pal: Dictionary) -> ImageTexture:
 	var rows: PackedStringArray = PackedStringArray([
 		"......####............",
 		"....##llgg##..........",
@@ -173,17 +165,10 @@ static func _build_cactus_cluster() -> ImageTexture:
 		".......###............",
 		"......................",
 	])
-	var pal: Dictionary = {
-		"l": Color(0.412, 0.671, 0.333), "g": Color(0.239, 0.478, 0.243),
-		"d": Color(0.133, 0.290, 0.157), "r": Color(0.851, 0.220, 0.161),
-		"y": Color(0.949, 0.788, 0.161), "a": Color(0.871, 0.816, 0.706),
-		"b": Color(0.722, 0.643, 0.518), "m": Color(0.549, 0.471, 0.361),
-		"s": Color(0.361, 0.302, 0.227),
-	}
-	return _from_ascii(rows, pal)
+	return PixelSprites.from_ascii(rows, pal)
 
 
-static func _build_barrels() -> ImageTexture:
+static func _build_barrels(pal: Dictionary) -> ImageTexture:
 	var rows: PackedStringArray = PackedStringArray([
 		"....####...####.......",
 		"..##mmmm###mmmm##.....",
@@ -208,10 +193,4 @@ static func _build_barrels() -> ImageTexture:
 		".......######.........",
 		"......................",
 	])
-	var pal: Dictionary = {
-		"o": Color(0.231, 0.169, 0.125), "m": Color(0.278, 0.251, 0.227),
-		"r": Color(0.851, 0.220, 0.161), "d": Color(0.561, 0.125, 0.086),
-		"y": Color(0.949, 0.788, 0.161), "u": Color(0.710, 0.549, 0.086),
-		"c": CREAM,
-	}
-	return _from_ascii(rows, pal)
+	return PixelSprites.from_ascii(rows, pal)

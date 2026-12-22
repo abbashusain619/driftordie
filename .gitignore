@@ -7,3 +7,11 @@ export_presets.cfg
 # OS junk
 .DS_Store
 Thumbs.db
+
+# Build outputs, templates & signing keys
+*.apk
+*.aab
+/build/
+/export_templates/
+*.keystore
+*.jks

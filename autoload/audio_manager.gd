@@ -8,6 +8,7 @@ var _players: Array[AudioStreamPlayer] = []
 var _skid_player: AudioStreamPlayer = null
 var _next_player_idx: int = 0
 var _ad_muted: bool = false
+var _warmup_queue: Array[String] = []
 
 
 func _ready() -> void:
@@ -16,11 +17,28 @@ func _ready() -> void:
 		var player: AudioStreamPlayer = AudioStreamPlayer.new()
 		add_child(player)
 		_players.append(player)
-	_build_clips()
 	_skid_player = AudioStreamPlayer.new()
 	_skid_player.process_mode = Node.PROCESS_MODE_PAUSABLE
-	_skid_player.stream = _make_skid_loop(0.32)
 	add_child(_skid_player)
+	_warmup_queue = [
+		"ui_click", "coin", "pickup", "explosion", "combo_kill",
+		"warning", "shield_break", "emp", "purchase", "denied",
+		"player_crash", "__skid__",
+	]
+	set_process(true)
+
+
+func _process(_delta: float) -> void:
+	if _warmup_queue.is_empty():
+		set_process(false)
+		return
+	var next_id: String = _warmup_queue.pop_front()
+	if next_id == "__skid__":
+		_ensure_skid_stream()
+	else:
+		_ensure_clip(next_id)
+	if _warmup_queue.is_empty():
+		set_process(false)
 
 
 func set_ad_muted(muted: bool) -> void:
@@ -33,10 +51,11 @@ func set_ad_muted(muted: bool) -> void:
 func play(sound_name: String, pitch_scale: float = 1.0, volume_db_offset: float = 0.0) -> void:
 	if _ad_muted or not SaveManager.sfx_enabled or SaveManager.sfx_volume <= 0.001:
 		return
-	if not _clips.has(sound_name):
+	var stream: AudioStreamWAV = _ensure_clip(sound_name)
+	if stream == null:
 		return
 	var player: AudioStreamPlayer = _pick_player()
-	player.stream = _clips[sound_name]
+	player.stream = stream
 	player.pitch_scale = maxf(pitch_scale, 0.25)
 	var base_db: float = linear_to_db(maxf(SaveManager.sfx_volume, 0.001))
 	player.volume_db = base_db + volume_db_offset
@@ -59,6 +78,7 @@ func set_skid_active(active: bool, is_boosting: bool = false) -> void:
 		if _skid_player.playing:
 			_skid_player.stop()
 		return
+	_ensure_skid_stream()
 	_skid_player.pitch_scale = 1.25 if is_boosting else 1.0
 	_skid_player.volume_db = linear_to_db(maxf(SaveManager.sfx_volume, 0.001)) - 13.0
 	if not _skid_player.playing:
@@ -72,18 +92,35 @@ func vibrate(duration_ms: int) -> void:
 		Input.vibrate_handheld(maxi(duration_ms, 10))
 
 
+func _ensure_skid_stream() -> void:
+	if _skid_player != null and _skid_player.stream == null:
+		_skid_player.stream = _make_skid_loop(0.32)
+
+
+func _ensure_clip(sound_name: String) -> AudioStreamWAV:
+	if _clips.has(sound_name):
+		return _clips[sound_name] as AudioStreamWAV
+	var stream: AudioStreamWAV = null
+	match sound_name:
+		"explosion": stream = _make_lfsr_explosion(0.32, 160.0, 38.0, 6, 0.50)
+		"player_crash": stream = _make_lfsr_explosion(0.52, 130.0, 28.0, 9, 0.62)
+		"combo_kill": stream = _make_square_arpeggio([523.25, 659.25, 783.99, 1046.5], 0.20, 0.25, 0.30)
+		"pickup": stream = _make_square_arpeggio([587.33, 880.0, 1174.66], 0.24, 0.25, 0.32)
+		"coin": stream = _make_square_arpeggio([987.77, 1318.51], 0.13, 0.25, 0.24)
+		"purchase": stream = _make_square_arpeggio([523.25, 659.25, 783.99, 1046.5, 1318.51], 0.34, 0.25, 0.34)
+		"denied": stream = _make_square_arpeggio([220.0, 164.81], 0.16, 0.5, 0.26)
+		"emp": stream = _make_emp_sweep(0.46)
+		"shield_break": stream = _make_shield_break(0.28)
+		"warning": stream = _make_double_beep(880.0, 0.19)
+		"ui_click": stream = _make_click(0.045)
+	if stream != null:
+		_clips[sound_name] = stream
+	return stream
+
+
 func _build_clips() -> void:
-	_clips["explosion"] = _make_lfsr_explosion(0.32, 160.0, 38.0, 6, 0.50)
-	_clips["player_crash"] = _make_lfsr_explosion(0.52, 130.0, 28.0, 9, 0.62)
-	_clips["combo_kill"] = _make_square_arpeggio([523.25, 659.25, 783.99, 1046.5], 0.20, 0.25, 0.30)
-	_clips["pickup"] = _make_square_arpeggio([587.33, 880.0, 1174.66], 0.24, 0.25, 0.32)
-	_clips["coin"] = _make_square_arpeggio([987.77, 1318.51], 0.13, 0.25, 0.24)
-	_clips["purchase"] = _make_square_arpeggio([523.25, 659.25, 783.99, 1046.5, 1318.51], 0.34, 0.25, 0.34)
-	_clips["denied"] = _make_square_arpeggio([220.0, 164.81], 0.16, 0.5, 0.26)
-	_clips["emp"] = _make_emp_sweep(0.46)
-	_clips["shield_break"] = _make_shield_break(0.28)
-	_clips["warning"] = _make_double_beep(880.0, 0.19)
-	_clips["ui_click"] = _make_click(0.045)
+	for sound_name in ["explosion", "player_crash", "combo_kill", "pickup", "coin", "purchase", "denied", "emp", "shield_break", "warning", "ui_click"]:
+		_ensure_clip(sound_name)
 
 
 func _wrap_wav(samples: PackedByteArray) -> AudioStreamWAV:

@@ -17,6 +17,7 @@
 [ext_resource type="Script" path="res://scripts/managers/coin_manager.gd" id="15_coinmgr"]
 [ext_resource type="Script" path="res://scripts/ui/garage_panel.gd" id="16_garage"]
 [ext_resource type="Script" path="res://scripts/ui/revive_prompt.gd" id="17_revive"]
+[ext_resource type="Script" path="res://scripts/ui/shop_panel.gd" id="18_shop"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_grid"]
 shader = ExtResource("2_grid")
@@ -148,6 +149,16 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("16_garage")
+
+[node name="ShopPanel" type="Control" parent="UILayer"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("18_shop")
 
 [node name="RevivePrompt" type="Control" parent="UILayer"]
 visible = false

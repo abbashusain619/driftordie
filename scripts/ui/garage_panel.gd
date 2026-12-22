@@ -1,6 +1,7 @@
 extends Control
 
 signal closed()
+signal shop_pressed()
 
 const GaragePreviewScript: GDScript = preload("res://scripts/ui/garage_preview.gd")
 const STAT_MAX: int = 5
@@ -13,8 +14,10 @@ var _perk_lbl: Label = null
 var _feedback_lbl: Label = null
 var _action_btn: Button = null
 var _speed_pips: Array[Panel] = []
+var _accel_pips: Array[Panel] = []
 var _turn_pips: Array[Panel] = []
 var _grip_pips: Array[Panel] = []
+var _pip_styles: Dictionary = {}
 var _browse_index: int = 0
 
 func _ready() -> void:
@@ -29,13 +32,8 @@ func _notification(what: int) -> void:
 		_apply_safe_area()
 
 func _apply_safe_area() -> void:
-	if _center_margin == null:
-		return
-	var insets: Dictionary = UIThemeHelper.get_safe_insets(get_viewport_rect().size)
-	_center_margin.add_theme_constant_override("margin_top", 16 + int(insets["top"]))
-	_center_margin.add_theme_constant_override("margin_bottom", 16 + int(insets["bottom"]))
-	_center_margin.add_theme_constant_override("margin_left", 16 + int(insets["left"]))
-	_center_margin.add_theme_constant_override("margin_right", 16 + int(insets["right"]))
+	if _center_margin != null:
+		UIThemeHelper.apply_safe_margins(_center_margin, get_viewport_rect().size, 16)
 
 func _make_label(parent: Node, text: String, font_size: int, color: Color, shadow: int, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var lbl: Label = Label.new()
@@ -94,6 +92,17 @@ func _build_ui() -> void:
 	coin_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wallet_row.add_child(coin_icon)
 	_wallet_lbl = _make_label(wallet_row, "0", 22, UIThemeHelper.COL_GOLD, 2)
+	var buy_coins_btn: Button = Button.new()
+	buy_coins_btn.text = "+"
+	buy_coins_btn.custom_minimum_size = Vector2(28.0, 28.0)
+	buy_coins_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UIThemeHelper.style_button(buy_coins_btn, UIThemeHelper.COL_GOLD, 16, 28.0, true)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb: StyleBoxFlat = buy_coins_btn.get_theme_stylebox(st) as StyleBoxFlat
+		if sb != null:
+			sb.content_margin_left = 4.0; sb.content_margin_right = 4.0; sb.content_margin_top = 0.0; sb.content_margin_bottom = 0.0
+	buy_coins_btn.pressed.connect(func() -> void: AudioManager.play("ui_click"); shop_pressed.emit())
+	wallet_row.add_child(buy_coins_btn)
 
 	var nav_row: HBoxContainer = HBoxContainer.new()
 	nav_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -109,9 +118,10 @@ func _build_ui() -> void:
 	_perk_lbl = _make_label(box, "BALANCED ALL-ROUNDER", 13, UIThemeHelper.COL_GOLD, 1, HORIZONTAL_ALIGNMENT_CENTER)
 
 	var stats_box: VBoxContainer = VBoxContainer.new()
-	stats_box.add_theme_constant_override("separation", 8)
+	stats_box.add_theme_constant_override("separation", 6)
 	box.add_child(stats_box)
 	_speed_pips = _add_stat_bar(stats_box, "SPEED")
+	_accel_pips = _add_stat_bar(stats_box, "ACCEL")
 	_turn_pips = _add_stat_bar(stats_box, "TURN")
 	_grip_pips = _add_stat_bar(stats_box, "GRIP")
 
@@ -151,11 +161,18 @@ func _add_stat_bar(parent: VBoxContainer, label_text: String) -> Array[Panel]:
 
 func _set_pips(pips: Array[Panel], value: int, fill_color: Color) -> void:
 	for i in pips.size():
-		var sb: StyleBoxFlat = StyleBoxFlat.new()
-		sb.set_corner_radius_all(0)
-		sb.set_border_width_all(2)
-		sb.border_color = UIThemeHelper.COL_CREAM if i < value else UIThemeHelper.COL_MUTED
-		sb.bg_color = fill_color if i < value else UIThemeHelper.COL_INK
+		var lit: bool = i < value
+		var key: String = "%s_%d" % [fill_color.to_html(false), 1 if lit else 0]
+		var sb: StyleBoxFlat
+		if _pip_styles.has(key):
+			sb = _pip_styles[key] as StyleBoxFlat
+		else:
+			sb = StyleBoxFlat.new()
+			sb.set_corner_radius_all(0)
+			sb.set_border_width_all(2)
+			sb.border_color = UIThemeHelper.COL_CREAM if lit else UIThemeHelper.COL_MUTED
+			sb.bg_color = fill_color if lit else UIThemeHelper.COL_INK
+			_pip_styles[key] = sb
 		pips[i].add_theme_stylebox_override("panel", sb)
 
 func open_panel() -> void:
@@ -190,7 +207,10 @@ func _on_action_pressed() -> void:
 		else:
 			AudioManager.play("denied")
 			AudioManager.vibrate(20)
-			_feedback_lbl.text = "NEED %d MORE COINS" % (price - SaveManager.coins)
+			_feedback_lbl.text = "NEED %d MORE COINS  (TAP +)" % (price - SaveManager.coins)
+	_refresh_view()
+
+func refresh_wallet() -> void:
 	_refresh_view()
 
 func _refresh_view() -> void:
@@ -205,10 +225,13 @@ func _refresh_view() -> void:
 	_wallet_lbl.text = str(SaveManager.coins)
 	var status_str: String = "EQUIPPED" if equipped else ("OWNED" if unlocked else "LOCKED")
 	var status_col: Color = UIThemeHelper.COL_GREEN if equipped else (UIThemeHelper.COL_GOLD if unlocked else UIThemeHelper.COL_RED)
-	_preview.call("set_car", car_id, "%d / %d" % [_browse_index + 1, ids.size()], status_str, status_col, bool(cfg["starts_with_shield"]))
+	var has_shield_perk: bool = bool(cfg["starts_with_shield"])
+	_preview.call("set_car", car_id, "%d / %d" % [_browse_index + 1, ids.size()], status_str, status_col, has_shield_perk)
 	_name_lbl.text = str(cfg["name"])
 	_perk_lbl.text = str(cfg["perk"])
+	_perk_lbl.add_theme_color_override("font_color", UIThemeHelper.COL_BLUE.lightened(0.32) if has_shield_perk else UIThemeHelper.COL_GOLD)
 	_set_pips(_speed_pips, int(cfg["stat_speed"]), UIThemeHelper.COL_ORANGE)
+	_set_pips(_accel_pips, int(cfg["stat_accel"]), UIThemeHelper.COL_RED)
 	_set_pips(_turn_pips, int(cfg["stat_turn"]), UIThemeHelper.COL_GOLD)
 	_set_pips(_grip_pips, int(cfg["stat_grip"]), UIThemeHelper.COL_GREEN)
 	if equipped:

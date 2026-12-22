@@ -16,6 +16,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree() or get_tree().paused:
+		return
 	_pulse_time += delta
 	queue_redraw()
 
@@ -26,11 +28,12 @@ func _draw() -> void:
 		return
 
 	var canvas_xform: Transform2D = get_viewport().get_canvas_transform()
+	var insets: Dictionary = UIThemeHelper.get_safe_insets(size)
 	var vp_rect: Rect2 = Rect2(Vector2.ZERO, size)
-	var min_x: float = EDGE_PAD_X
-	var max_x: float = maxf(min_x + 10.0, size.x - EDGE_PAD_X)
-	var min_y: float = EDGE_PAD_TOP
-	var max_y: float = maxf(min_y + 10.0, size.y - EDGE_PAD_BOTTOM)
+	var min_x: float = EDGE_PAD_X + float(insets["left"])
+	var max_x: float = maxf(min_x + 10.0, size.x - EDGE_PAD_X - float(insets["right"]))
+	var min_y: float = EDGE_PAD_TOP + float(insets["top"])
+	var max_y: float = maxf(min_y + 10.0, size.y - EDGE_PAD_BOTTOM - float(insets["bottom"]))
 	var center: Vector2 = size * 0.5
 	var cam_world: Vector2 = cam.get_screen_center_position()
 

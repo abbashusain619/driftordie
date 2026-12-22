@@ -5,6 +5,12 @@ const MAX_POINTS: int = 55
 const FADE_DURATION: float = 2.2
 
 var _is_fading: bool = false
+var _custom_color_set: bool = false
+
+
+func setup(color: Color) -> void:
+	_custom_color_set = true
+	default_color = color
 
 
 func _ready() -> void:
@@ -14,7 +20,8 @@ func _ready() -> void:
 	end_cap_mode = Line2D.LINE_CAP_BOX
 	joint_mode = Line2D.LINE_JOINT_SHARP
 	antialiased = false
-	default_color = Color(0.290, 0.216, 0.157, 0.55)
+	if not _custom_color_set:
+		default_color = Color(0.290, 0.216, 0.157, 0.55)
 
 
 func append_world_point(world_pos: Vector2) -> void:

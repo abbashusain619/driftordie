@@ -4,8 +4,8 @@ const LOOK_AHEAD_FACTOR: float = 0.22
 const MAX_LOOK_AHEAD: float = 110.0
 const BOOST_LOOK_AHEAD: float = 150.0
 const LOOK_AHEAD_SMOOTH: float = 5.0
-const NORMAL_ZOOM: float = 1.0
-const BOOST_ZOOM: float = 0.85
+const NORMAL_ZOOM: float = 0.86
+const BOOST_ZOOM: float = 0.74
 const ZOOM_SMOOTH: float = 4.5
 const SHAKE_DECAY: float = 2.4
 const MAX_SHAKE_OFFSET: float = 22.0
@@ -18,6 +18,7 @@ var _shake_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _ready() -> void:
 	ignore_rotation = true
+	zoom = Vector2(NORMAL_ZOOM, NORMAL_ZOOM)
 	_shake_rng.randomize()
 	GameEvents.camera_shake_requested.connect(_on_shake_requested)
 
@@ -28,7 +29,7 @@ func _physics_process(delta: float) -> void:
 		_current_look = Vector2.ZERO
 		_target_look = Vector2.ZERO
 		_trauma = 0.0
-		zoom = Vector2.ONE
+		zoom = Vector2(NORMAL_ZOOM, NORMAL_ZOOM)
 		offset = -parent_body.global_position
 		return
 	var boosting: bool = false
@@ -64,7 +65,7 @@ func reset_camera(world_pos: Vector2) -> void:
 	_target_look = Vector2.ZERO
 	_current_look = Vector2.ZERO
 	_trauma = 0.0
-	zoom = Vector2.ONE
+	zoom = Vector2(NORMAL_ZOOM, NORMAL_ZOOM)
 	offset = Vector2.ZERO
 	global_position = world_pos
 	reset_smoothing()
@@ -74,7 +75,7 @@ func snap_to_attract_origin(player_pos: Vector2) -> void:
 	_target_look = Vector2.ZERO
 	_current_look = Vector2.ZERO
 	_trauma = 0.0
-	zoom = Vector2.ONE
+	zoom = Vector2(NORMAL_ZOOM, NORMAL_ZOOM)
 	offset = -player_pos
 	reset_smoothing()
 

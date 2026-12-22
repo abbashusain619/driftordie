@@ -6,10 +6,24 @@ signal restart_pressed()
 signal main_menu_pressed()
 
 
+var _safe_margin: MarginContainer = null
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
+	_apply_safe_area()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_apply_safe_area()
+
+
+func _apply_safe_area() -> void:
+	if _safe_margin != null:
+		UIThemeHelper.apply_safe_margins(_safe_margin, get_viewport_rect().size, 16)
 
 
 func _build_ui() -> void:
@@ -18,9 +32,12 @@ func _build_ui() -> void:
 	dim.color = Color(0.106, 0.078, 0.071, 0.68)
 	add_child(dim)
 
+	_safe_margin = MarginContainer.new()
+	_safe_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_safe_margin)
+
 	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	_safe_margin.add_child(center)
 
 	var card: PanelContainer = PanelContainer.new()
 	card.custom_minimum_size = Vector2(360.0, 0.0)
@@ -65,7 +82,7 @@ func _build_ui() -> void:
 	box.add_child(restart_btn)
 
 	var menu_btn: Button = Button.new()
-	menu_btn.text = "TITLE"
+	menu_btn.text = "HOME"
 	UIThemeHelper.style_button(menu_btn, UIThemeHelper.COL_CREAM, 18, 56.0, false)
 	menu_btn.pressed.connect(func() -> void:
 		AudioManager.play("ui_click")

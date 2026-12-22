@@ -17,10 +17,13 @@ var is_dying: bool = false
 var is_destroyed: bool = false
 var arm_timer: float = 0.25
 var launched: bool = true
+var _base_scale_x: float = 1.0
+var _last_drawn_rot: float = 999.0
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_base_scale_x = maxf(absf(scale.x), 0.01)
 	if threat_group != &"missile" and is_in_group("missile"):
 		remove_from_group("missile")
 	if not is_in_group(threat_group):
@@ -48,10 +51,13 @@ func _physics_process(delta: float) -> void:
 	if arm_timer > 0.0:
 		arm_timer = maxf(arm_timer - delta, 0.0)
 
-	if not is_dying and is_instance_valid(target):
+	if not is_dying and is_instance_valid(target) and bool(target.get("is_active")):
 		_steer_toward_target(delta)
 
-	position += transform.x * speed * delta
+	var speed_mult: float = clampf(absf(scale.x) / _base_scale_x, 0.0, 1.0) if is_dying else 1.0
+	position += Vector2.from_angle(rotation) * (speed * speed_mult) * delta
+	if absf(global_rotation - _last_drawn_rot) > 0.02:
+		queue_redraw()
 
 
 func _steer_toward_target(delta: float) -> void:
@@ -62,11 +68,12 @@ func _steer_toward_target(delta: float) -> void:
 
 
 func _draw() -> void:
+	_last_drawn_rot = global_rotation
 	var alpha: float = 1.0 if not is_dying else 0.72
 	var tex: ImageTexture = PixelSprites.get_missile_sprite(missile_color)
 	var draw_size: Vector2 = Vector2(tex.get_width(), tex.get_height()) * 2.2
 	var half: Vector2 = draw_size * 0.5
-	var shadow_off: Vector2 = Vector2(4.0, 5.0).rotated(-rotation)
+	var shadow_off: Vector2 = Vector2(4.0, 5.0).rotated(-global_rotation)
 	draw_texture_rect(tex, Rect2(-half + shadow_off, draw_size), false, Color(0.106, 0.078, 0.060, 0.36 * alpha))
 	draw_texture_rect(tex, Rect2(-half, draw_size), false, Color(1.0, 1.0, 1.0, alpha))
 
@@ -85,6 +92,8 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 
 	if body.is_in_group("player"):
+		if not bool(body.get("is_active")):
+			return
 		if body.has_method("handle_hazard_hit"):
 			body.call("handle_hazard_hit", missile_name.to_upper())
 		_destroy_silently()

@@ -25,13 +25,13 @@ func clear_all() -> void:
 			child.queue_free()
 
 
-func spawn_explosion(world_pos: Vector2, color: Color, max_radius: float, duration: float) -> void:
+func spawn_explosion(world_pos: Vector2, color: Color, max_radius: float, duration: float, run_while_paused: bool = false) -> void:
 	if over_layer == null:
 		return
 	var boom: Node2D = ExplosionScene.instantiate() as Node2D
 	boom.global_position = world_pos
+	boom.call("setup", color, max_radius, duration, run_while_paused)
 	over_layer.add_child(boom)
-	boom.call("setup", color, max_radius, duration)
 
 
 func spawn_floating_text(world_pos: Vector2, text: String, color: Color, font_size: int) -> void:
@@ -80,7 +80,7 @@ func play_coin_feedback(pos: Vector2, amount: int) -> void:
 
 
 func play_death_feedback(pos: Vector2) -> void:
-	spawn_explosion(pos, UIThemeHelper.COL_RED, 110.0, 0.55)
+	spawn_explosion(pos, UIThemeHelper.COL_RED, 110.0, 0.55, true)
 	AudioManager.play("player_crash")
 	AudioManager.vibrate(95)
 	GameEvents.camera_shake_requested.emit(0.85)

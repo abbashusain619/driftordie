@@ -2,13 +2,16 @@ extends Control
 
 signal closed()
 
+const PRIVACY_URL: String = "https://abbashusain619.github.io/driftordie/privacy-policy.html"
+const TERMS_URL: String = "https://abbashusain619.github.io/driftordie/terms.html"
+
+var _safe_margin: MarginContainer = null
 var _touch_btn: Button = null
 var _stick_btn: Button = null
 var _sfx_btn: Button = null
-var _vol_slider: HSlider = null
-var _vol_lbl: Label = null
 var _shake_btn: Button = null
 var _haptics_btn: Button = null
+var _privacy_btn: Button = null
 var _reset_btn: Button = null
 var _reset_armed: bool = false
 
@@ -17,7 +20,20 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
+	_apply_safe_area()
 	_refresh_controls()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_apply_safe_area()
+	elif what == NOTIFICATION_VISIBILITY_CHANGED and not visible:
+		SaveManager.flush_pending()
+
+
+func _apply_safe_area() -> void:
+	if _safe_margin != null:
+		UIThemeHelper.apply_safe_margins(_safe_margin, get_viewport_rect().size, 16)
 
 
 func _build_ui() -> void:
@@ -26,9 +42,12 @@ func _build_ui() -> void:
 	dim.color = Color(0.106, 0.078, 0.071, 0.78)
 	add_child(dim)
 
+	_safe_margin = MarginContainer.new()
+	_safe_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_safe_margin)
+
 	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	_safe_margin.add_child(center)
 
 	var card: PanelContainer = PanelContainer.new()
 	card.custom_minimum_size = Vector2(410.0, 0.0)
@@ -82,38 +101,6 @@ func _build_ui() -> void:
 	)
 	box.add_child(_sfx_btn)
 
-	var vol_row: HBoxContainer = HBoxContainer.new()
-	vol_row.add_theme_constant_override("separation", 12)
-	box.add_child(vol_row)
-
-	var vol_title: Label = Label.new()
-	vol_title.text = "VOL"
-	UIThemeHelper.style_label(vol_title, 13, UIThemeHelper.COL_MUTED, 1)
-	vol_row.add_child(vol_title)
-
-	_vol_slider = HSlider.new()
-	_vol_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_vol_slider.min_value = 0.0
-	_vol_slider.max_value = 1.0
-	_vol_slider.step = 0.05
-	_vol_slider.custom_minimum_size.y = 32.0
-	_vol_slider.value_changed.connect(func(val: float) -> void:
-		SaveManager.sfx_volume = clampf(val, 0.0, 1.0)
-		if _vol_lbl != null:
-			_vol_lbl.text = "%d%%" % int(round(SaveManager.sfx_volume * 100.0))
-	)
-	_vol_slider.drag_ended.connect(func(_changed: bool) -> void:
-		SaveManager.set_sfx_volume(_vol_slider.value)
-		AudioManager.play("ui_click")
-	)
-	vol_row.add_child(_vol_slider)
-
-	_vol_lbl = Label.new()
-	_vol_lbl.custom_minimum_size.x = 46.0
-	_vol_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	UIThemeHelper.style_label(_vol_lbl, 14, UIThemeHelper.COL_GOLD, 1)
-	vol_row.add_child(_vol_lbl)
-
 	_shake_btn = Button.new()
 	_shake_btn.pressed.connect(func() -> void:
 		AudioManager.play("ui_click")
@@ -130,14 +117,53 @@ func _build_ui() -> void:
 	)
 	box.add_child(_haptics_btn)
 
+	_privacy_btn = Button.new()
+	_privacy_btn.text = "AD PRIVACY"
+	_privacy_btn.visible = false
+	UIThemeHelper.style_button(_privacy_btn, UIThemeHelper.COL_BLUE, 16, 50.0, false)
+	_privacy_btn.pressed.connect(func() -> void:
+		AudioManager.play("ui_click")
+		AdManager.show_privacy_options()
+	)
+	box.add_child(_privacy_btn)
+
+	var reset_spacer: Control = Control.new()
+	reset_spacer.custom_minimum_size.y = 10.0
+	box.add_child(reset_spacer)
+
 	_reset_btn = Button.new()
 	_reset_btn.pressed.connect(_on_reset_pressed)
 	box.add_child(_reset_btn)
 
+	var legal_row: HBoxContainer = HBoxContainer.new()
+	legal_row.add_theme_constant_override("separation", 10)
+	box.add_child(legal_row)
+
+	var privacy_link_btn: Button = Button.new()
+	privacy_link_btn.text = "PRIVACY"
+	privacy_link_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIThemeHelper.style_button(privacy_link_btn, UIThemeHelper.COL_MUTED, 13, 44.0, false)
+	privacy_link_btn.pressed.connect(func() -> void:
+		AudioManager.play("ui_click")
+		OS.shell_open(PRIVACY_URL)
+	)
+	legal_row.add_child(privacy_link_btn)
+
+	var terms_link_btn: Button = Button.new()
+	terms_link_btn.text = "TERMS"
+	terms_link_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIThemeHelper.style_button(terms_link_btn, UIThemeHelper.COL_MUTED, 13, 44.0, false)
+	terms_link_btn.pressed.connect(func() -> void:
+		AudioManager.play("ui_click")
+		OS.shell_open(TERMS_URL)
+	)
+	legal_row.add_child(terms_link_btn)
+
 	var back_btn: Button = Button.new()
 	back_btn.text = "BACK"
-	UIThemeHelper.style_button(back_btn, UIThemeHelper.COL_RED, 20, 56.0, true)
+	UIThemeHelper.style_button(back_btn, UIThemeHelper.COL_CREAM, 20, 56.0, false)
 	back_btn.pressed.connect(func() -> void:
+		SaveManager.flush_pending()
 		AudioManager.play("ui_click")
 		_reset_armed = false
 		closed.emit()
@@ -172,17 +198,17 @@ func _refresh_controls() -> void:
 	_sfx_btn.text = "SFX: ON" if SaveManager.sfx_enabled else "SFX: OFF"
 	UIThemeHelper.style_button(_sfx_btn, UIThemeHelper.COL_GREEN if SaveManager.sfx_enabled else UIThemeHelper.COL_MUTED, 16, 52.0, SaveManager.sfx_enabled)
 
-	_vol_slider.set_value_no_signal(SaveManager.sfx_volume)
-	_vol_lbl.text = "%d%%" % int(round(SaveManager.sfx_volume * 100.0))
-
 	_shake_btn.text = "SHAKE: ON" if SaveManager.screen_shake_enabled else "SHAKE: OFF"
 	UIThemeHelper.style_button(_shake_btn, UIThemeHelper.COL_GREEN if SaveManager.screen_shake_enabled else UIThemeHelper.COL_MUTED, 16, 52.0, SaveManager.screen_shake_enabled)
 
 	_haptics_btn.text = "RUMBLE: ON" if SaveManager.haptics_enabled else "RUMBLE: OFF"
 	UIThemeHelper.style_button(_haptics_btn, UIThemeHelper.COL_GREEN if SaveManager.haptics_enabled else UIThemeHelper.COL_MUTED, 16, 52.0, SaveManager.haptics_enabled)
 
+	if _privacy_btn != null:
+		_privacy_btn.visible = AdManager.is_privacy_options_required()
+
 	if _reset_armed:
-		_reset_btn.text = "CONFIRM RESET!"
+		_reset_btn.text = "TAP AGAIN TO RESET"
 		UIThemeHelper.style_button(_reset_btn, UIThemeHelper.COL_RED, 16, 52.0, true)
 	else:
 		_reset_btn.text = "RESET HI-SCORE"

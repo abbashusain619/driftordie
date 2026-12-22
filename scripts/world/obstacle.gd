@@ -3,9 +3,9 @@ extends StaticBody2D
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 
 const SHADOW_WORLD_OFFSET: Vector2 = Vector2(5.0, 6.0)
-const SHADOW_COLOR: Color = Color(0.16, 0.11, 0.07, 0.44)
 
 var radius: float = 34.0
+var theme_arena: String = ""
 var _variant: int = 0
 var _flash_timer: float = 0.0
 
@@ -29,15 +29,7 @@ func setup(variant: int = 0, obs_rotation: float = 0.0) -> void:
 func _apply_shape() -> void:
 	if collision_shape == null:
 		return
-	var spec: Dictionary = ObstacleSprites.get_spec(_variant)
-	if str(spec["shape"]) == "rect":
-		var rect: RectangleShape2D = RectangleShape2D.new()
-		rect.size = spec["size"]
-		collision_shape.shape = rect
-	else:
-		var circle: CircleShape2D = CircleShape2D.new()
-		circle.radius = float(spec["radius"])
-		collision_shape.shape = circle
+	collision_shape.shape = ObstacleSprites.get_collision_shape(_variant)
 
 
 func flash_hit(_hit_color: Color) -> void:
@@ -52,13 +44,15 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var tex: ImageTexture = ObstacleSprites.get_sprite(_variant)
+	var arena_id: String = theme_arena if theme_arena != "" else SaveManager.selected_arena
+	var tex: ImageTexture = ObstacleSprites.get_sprite(_variant, arena_id)
+	var shadow_col: Color = ArenaCatalog.get_arena(arena_id)["shadow_color"]
 	var draw_size: Vector2 = Vector2(tex.get_width(), tex.get_height()) * ObstacleSprites.PIXEL_SCALE
 	var half: Vector2 = draw_size * 0.5
 
 	# Grounded world-space sunlight shadow regardless of prop rotation
 	var shadow_off: Vector2 = SHADOW_WORLD_OFFSET.rotated(-rotation)
-	draw_texture_rect(tex, Rect2(-half + shadow_off, draw_size), false, SHADOW_COLOR)
+	draw_texture_rect(tex, Rect2(-half + shadow_off, draw_size), false, shadow_col)
 
 	# Pixel-locked prop sprite with silhouette-accurate cream impact flash
 	if _flash_timer > 0.0:

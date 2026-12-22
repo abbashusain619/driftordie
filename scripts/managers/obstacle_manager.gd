@@ -9,6 +9,7 @@ const MIN_SEPARATION: float = 250.0
 const CHUNK_MARGIN: float = 78.0
 
 var target: Node2D = null
+var active_arena: String = ArenaCatalog.DEFAULT_ARENA_ID
 var _run_seed: int = 1
 var _chunks: Dictionary = {}
 var _last_chunk: Vector2i = Vector2i(999999, 999999)
@@ -31,6 +32,17 @@ func clear_all() -> void:
 				obs.queue_free()
 	_chunks.clear()
 	_last_chunk = Vector2i(999999, 999999)
+
+
+func refresh_theme(arena_id: String = "") -> void:
+	if arena_id != "" and ArenaCatalog.is_valid_id(arena_id):
+		active_arena = arena_id
+	for key in _chunks.keys():
+		var list: Array = _chunks[key]
+		for obs in list:
+			if is_instance_valid(obs):
+				obs.set("theme_arena", active_arena)
+				obs.queue_redraw()
 
 
 func _physics_process(_delta: float) -> void:
@@ -101,9 +113,10 @@ func _generate_chunk(coord: Vector2i) -> void:
 			angle = float(rng.randi_range(0, 11)) * (PI / 6.0)
 
 		var obs: StaticBody2D = ObstacleScene.instantiate() as StaticBody2D
-		obs.global_position = candidate
-		add_child(obs)
+		obs.position = candidate
+		obs.set("theme_arena", active_arena)
 		obs.call("setup", variant, angle)
+		add_child(obs)
 		placed.append(obs)
 
 	_chunks[coord] = placed

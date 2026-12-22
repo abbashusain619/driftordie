@@ -1,4 +1,4 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://afgn7vh4d41tf"]
 
 [ext_resource type="Script" path="res://scripts/world/coin.gd" id="1_coin"]
 

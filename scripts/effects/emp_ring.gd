@@ -40,7 +40,11 @@ func _sweep_missiles() -> void:
 	for group_name in groups:
 		var nodes: Array[Node] = get_tree().get_nodes_in_group(group_name)
 		for node in nodes:
-			if node is BaseMissile and is_instance_valid(node):
+			if not is_instance_valid(node):
+				continue
+			if group_name == "missile" and node.has_method("cancel_warning_in_radius"):
+				node.call("cancel_warning_in_radius", _origin, _current_radius)
+			elif node is BaseMissile:
 				var missile: BaseMissile = node as BaseMissile
 				if not missile.launched or missile.is_destroyed or missile.is_dying:
 					continue
