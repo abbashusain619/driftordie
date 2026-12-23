@@ -146,6 +146,7 @@ func grant_boost(duration: float = 4.2) -> void:
 	_sync_visuals()
 func is_boosting() -> bool: return boost_timer > 0.0
 func get_boost_ratio() -> float: return clampf(boost_timer / _boost_duration, 0.0, 1.0) if _boost_duration > 0.0 else 0.0
+func get_base_max_speed() -> float: return _base_max_speed
 func handle_hazard_hit(cause: String, bounce_normal: Vector2 = Vector2.ZERO) -> void:
 	if not is_active:
 		return

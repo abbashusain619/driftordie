@@ -1,6 +1,12 @@
 class_name BaseMissile
 extends Area2D
 
+const REF_CAR_SPEED: float = 400.0
+const SPEED_RELIEF_SPAN: float = 160.0
+const MAX_SPEED_RELIEF: float = 0.60
+const MIN_BASE_CLOSING_GAP: float = 12.0
+const MIN_EFFECTIVE_CLOSING_GAP: float = 10.0
+
 @export var missile_name: String = "Missile"
 @export var speed: float = 420.0
 @export var turn_rate: float = 2.1
@@ -8,6 +14,8 @@ extends Area2D
 @export var missile_color: Color = Color(1.0, 0.3, 0.3, 1.0)
 @export var score_value: int = 100
 @export var threat_group: StringName = &"missile"
+@export var scale_with_player_speed: bool = true
+@export var closing_efficiency: float = 1.0
 
 @onready var fuel_timer: Timer = $FuelTimer
 @onready var exhaust_particles: CPUParticles2D = $CPUParticles2D
@@ -19,6 +27,7 @@ var arm_timer: float = 0.25
 var launched: bool = true
 var _base_scale_x: float = 1.0
 var _last_drawn_rot: float = 999.0
+var _cached_effective_speed: float = -1.0
 
 
 func _ready() -> void:
@@ -55,9 +64,31 @@ func _physics_process(delta: float) -> void:
 		_steer_toward_target(delta)
 
 	var speed_mult: float = clampf(absf(scale.x) / _base_scale_x, 0.0, 1.0) if is_dying else 1.0
-	position += Vector2.from_angle(rotation) * (speed * speed_mult) * delta
+	position += Vector2.from_angle(rotation) * (get_effective_speed() * speed_mult) * delta
 	if absf(global_rotation - _last_drawn_rot) > 0.02:
 		queue_redraw()
+
+
+static func compute_scaled_speed(base_speed: float, player_base_speed: float, efficiency: float = 1.0, enable_scaling: bool = true) -> float:
+	if not enable_scaling or player_base_speed <= REF_CAR_SPEED:
+		return base_speed
+	var eff: float = clampf(efficiency, 0.25, 1.0)
+	var base_eff_gap: float = maxf(base_speed * eff - REF_CAR_SPEED, MIN_BASE_CLOSING_GAP)
+	var relief: float = clampf((player_base_speed - REF_CAR_SPEED) / SPEED_RELIEF_SPAN, 0.0, MAX_SPEED_RELIEF)
+	var target_eff_gap: float = maxf(base_eff_gap * (1.0 - relief), MIN_EFFECTIVE_CLOSING_GAP)
+	return maxf(base_speed, (player_base_speed + target_eff_gap) / eff)
+
+
+func get_effective_speed() -> float:
+	if not scale_with_player_speed:
+		return speed
+	if is_instance_valid(target) and target.has_method("get_base_max_speed"):
+		var player_base: float = float(target.call("get_base_max_speed"))
+		_cached_effective_speed = compute_scaled_speed(speed, player_base, closing_efficiency, true)
+		return _cached_effective_speed
+	if is_dying and _cached_effective_speed > 0.0:
+		return _cached_effective_speed
+	return speed
 
 
 func _steer_toward_target(delta: float) -> void:

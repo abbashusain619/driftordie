@@ -50,7 +50,7 @@ func _physics_process(delta: float) -> void:
 		if is_instance_valid(child):
 			var dist: float = child.global_position.distance_to(player.global_position)
 			var age: float = float(child.get("age"))
-			if dist > DESPAWN_DIST or age > MAX_COIN_AGE:
+			if (not bool(child.get("auto_home")) and dist > DESPAWN_DIST) or age > MAX_COIN_AGE:
 				child.queue_free()
 
 	if get_child_count() >= MAX_TRACK_COINS:
@@ -79,7 +79,7 @@ func _try_spawn_coin_arc() -> void:
 			for pos in positions:
 				if get_child_count() >= MAX_ACTIVE_COINS:
 					return
-				_spawn_coin(pos, 1, Vector2.ZERO)
+				_spawn_coin(pos, 1, Vector2.ZERO, false)
 			return
 
 
@@ -127,11 +127,11 @@ func _do_spawn_kill_coins(world_pos: Vector2, count: int, bias_toward_player: bo
 		var t: float = (float(i) / float(maxi(budget, 1))) - (0.5 if bias_toward_player else 0.0)
 		var ang: float = base_angle + t * spread + randf_range(-0.22, 0.22)
 		var speed: float = randf_range(115.0, 175.0)
-		_spawn_coin(origin, 1, Vector2.from_angle(ang) * speed)
+		_spawn_coin(origin, 1, Vector2.from_angle(ang) * speed, true)
 
 
-func _spawn_coin(pos: Vector2, val: int, pop_vel: Vector2) -> void:
+func _spawn_coin(pos: Vector2, val: int, pop_vel: Vector2, auto_home: bool = false) -> void:
 	var coin: Area2D = CoinScene.instantiate() as Area2D
 	coin.global_position = pos
 	add_child(coin)
-	coin.call("setup", val, pop_vel, player)
+	coin.call("setup", val, pop_vel, player, auto_home)

@@ -22,6 +22,8 @@ static func get_icon(kind: String) -> ImageTexture:
 			tex = _build_coins_vault()
 		"watch_ad":
 			tex = _build_watch_ad()
+		"gear":
+			tex = _build_gear()
 		_:
 			tex = _build_bag()
 	_cache[key] = tex
@@ -166,5 +168,28 @@ static func _build_watch_ad() -> ImageTexture:
 		"d": Color(0.133, 0.310, 0.161),
 		"c": Color(0.141, 0.216, 0.157),
 		"w": PixelSprites.CREAM,
+	}
+	return PixelSprites.from_ascii(rows, pal)
+
+
+static func _build_gear() -> ImageTexture:
+	var rows: PackedStringArray = PackedStringArray([
+		"....####....",
+		".##.#cc#.##.",
+		"#cc##cc##cc#",
+		"#cmmccccmmc#",
+		".#mc####cm#.",
+		"##mc#..#cm##",
+		"#ccc#..#cmd#",
+		"##md####dm##",
+		".#ddmmmmdd#.",
+		"#dd##dd##dd#",
+		".##.#dd#.##.",
+		"....####....",
+	])
+	var pal: Dictionary = {
+		"c": PixelSprites.CREAM,
+		"m": Color(0.765, 0.706, 0.592),
+		"d": Color(0.486, 0.431, 0.349),
 	}
 	return PixelSprites.from_ascii(rows, pal)

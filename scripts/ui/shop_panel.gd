@@ -22,6 +22,7 @@ func _ready() -> void:
 	GameEvents.wallet_changed.connect(_on_wallet_changed)
 	GameEvents.ad_reward_granted.connect(_on_ad_reward_granted)
 	GameEvents.ad_closed.connect(_on_ad_closed)
+	GameEvents.ad_availability_changed.connect(_refresh_view)
 	BillingManager.store_updated.connect(_refresh_view)
 	BillingManager.purchase_succeeded.connect(_on_purchase_succeeded)
 	BillingManager.purchase_failed.connect(_on_purchase_failed)
@@ -78,7 +79,7 @@ func _build_ui() -> void:
 	bottom_row.add_child(restore_btn)
 	var back_btn: Button = Button.new(); back_btn.text = "BACK"; back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UIThemeHelper.style_button(back_btn, UIThemeHelper.COL_CREAM, 16, 50.0, false)
-	back_btn.pressed.connect(func() -> void: AudioManager.play("ui_click"); _armed_sku = ""; closed.emit())
+	back_btn.pressed.connect(func() -> void: AudioManager.play("ui_click"); _armed_sku = ""; BillingManager.cancel_pending_purchase(); closed.emit())
 	bottom_row.add_child(back_btn)
 
 
@@ -126,6 +127,8 @@ func open_panel() -> void:
 	_armed_sku = ""
 	if _feedback_lbl != null:
 		_feedback_lbl.text = ""
+	AdManager.ensure_preloaded()
+	BillingManager.refresh_catalog()
 	_refresh_view()
 	visible = true
 
@@ -170,6 +173,8 @@ func _on_buy_pressed(sku_id: String) -> void:
 		_armed_sku = ""
 	AudioManager.play("ui_click")
 	BillingManager.purchase(sku_id)
+	if BillingManager.get_pending_purchase_sku() == sku_id:
+		_set_feedback("LOADING STORE ITEM...", UIThemeHelper.COL_GOLD)
 	_refresh_view()
 
 
@@ -201,17 +206,13 @@ func _refresh_view() -> void:
 	if _wallet_lbl == null:
 		return
 	_wallet_lbl.text = str(SaveManager.coins)
-	if BillingManager.is_live_store_ready():
-		_mode_lbl.text = "GOOGLE PLAY STORE"
-	elif BillingManager.is_mock_mode():
-		_mode_lbl.text = "TEST STORE (DEBUG)"
-	else:
-		_mode_lbl.text = "STORE OFFLINE - WATCH AD FOR COINS"
+	_mode_lbl.text = BillingManager.get_store_status_text()
 	if _ad_btn != null:
 		var ad_ready: bool = AdManager.is_rewarded_ready() and not _pending_ad_reward
 		_ad_btn.disabled = not ad_ready
 		_ad_btn.text = "WAIT..." if _pending_ad_reward else ("WATCH AD" if ad_ready else "LOADING")
 		UIThemeHelper.style_button(_ad_btn, UIThemeHelper.COL_GREEN if ad_ready else UIThemeHelper.COL_MUTED, 13, 44.0, ad_ready)
+	var pending_sku: String = BillingManager.get_pending_purchase_sku()
 	for prod in BillingManager.get_products():
 		var sku: String = str(prod["sku"])
 		var btn: Button = _buy_btns.get(sku) as Button
@@ -221,6 +222,10 @@ func _refresh_view() -> void:
 			btn.disabled = true
 			btn.text = "OWNED"
 			UIThemeHelper.style_button(btn, UIThemeHelper.COL_GREEN, 13, 44.0, true)
+		elif pending_sku == sku:
+			btn.disabled = true
+			btn.text = "WAIT..."
+			UIThemeHelper.style_button(btn, UIThemeHelper.COL_MUTED, 13, 44.0, false)
 		elif _armed_sku == sku:
 			btn.disabled = false
 			btn.text = "CONFIRM?"

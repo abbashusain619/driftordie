@@ -24,6 +24,7 @@ const INTERSTITIAL_COOLDOWN_SEC: float = 90.0
 const MIN_RUN_TIME_FOR_INTERSTITIAL: float = 15.0
 const NATIVE_RESUME_TIMEOUT_MSEC: int = 3000
 const NATIVE_OPEN_TIMEOUT_MSEC: int = 15000
+const PRELOAD_RETRY_POLL_MSEC: int = 8000
 
 var _mock_overlay: CanvasLayer = null
 var _native_adapter: RefCounted = null
@@ -37,6 +38,7 @@ var _last_ad_sec: float = -999.0
 var _ad_started_msec: int = 0
 var _left_app_for_ad: bool = false
 var _resumed_msec: int = 0
+var _last_preload_poll_msec: int = 0
 
 
 func _ready() -> void:
@@ -59,13 +61,17 @@ func _notification(what: int) -> void:
 
 
 func _process(_delta: float) -> void:
-	if not _is_showing or _native_adapter == null:
+	if _native_adapter == null:
 		return
 	var now_msec: int = Time.get_ticks_msec()
-	if _resumed_msec > 0 and now_msec - _resumed_msec >= NATIVE_RESUME_TIMEOUT_MSEC:
-		_on_ad_finished(false)
-	elif not _left_app_for_ad and _ad_started_msec > 0 and now_msec - _ad_started_msec >= NATIVE_OPEN_TIMEOUT_MSEC:
-		_on_ad_finished(false)
+	if _is_showing:
+		if _resumed_msec > 0 and now_msec - _resumed_msec >= NATIVE_RESUME_TIMEOUT_MSEC:
+			_on_ad_finished(false)
+		elif not _left_app_for_ad and _ad_started_msec > 0 and now_msec - _ad_started_msec >= NATIVE_OPEN_TIMEOUT_MSEC:
+			_on_ad_finished(false)
+	elif not _is_native_rewarded_ready() and now_msec - _last_preload_poll_msec >= PRELOAD_RETRY_POLL_MSEC:
+		_last_preload_poll_msec = now_msec
+		ensure_preloaded()
 
 
 func _detect_native_plugin() -> void:
@@ -77,7 +83,16 @@ func _detect_native_plugin() -> void:
 		_native_adapter = null
 		return
 	_native_adapter = adapter_script.new() as RefCounted
-	_native_adapter.call("start", get_interstitial_unit_id(), get_rewarded_unit_id(), _on_ad_finished)
+	_native_adapter.call("start", get_interstitial_unit_id(), get_rewarded_unit_id(), _on_ad_finished, _on_native_state_changed)
+
+
+func _on_native_state_changed() -> void:
+	GameEvents.ad_availability_changed.emit()
+
+
+func ensure_preloaded() -> void:
+	if _native_adapter != null:
+		_native_adapter.call("ensure_preloaded")
 
 
 func _can_use_mock() -> bool:
@@ -100,8 +115,7 @@ func get_rewarded_unit_id() -> String:
 
 func notify_run_started() -> void:
 	_rewarded_watched_this_run = false
-	if _native_adapter != null:
-		_native_adapter.call("ensure_preloaded")
+	ensure_preloaded()
 
 
 func is_ad_showing() -> bool:

@@ -11,3 +11,4 @@ turn_rate = 2.9
 fuel_time = 19.0
 missile_color = Color(0.91, 0.416, 0.09, 1)
 score_value = 180
+closing_efficiency = 0.926

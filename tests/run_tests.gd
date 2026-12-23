@@ -48,6 +48,10 @@ func _run_all() -> void:
 	_test_ad_manager_gating()
 	_test_billing_and_shop()
 	_test_world_integration()
+	var playtest_suite: RefCounted = (load("res://tests/test_playtest_improvements.gd") as GDScript).new() as RefCounted
+	playtest_suite.call("run_all", self)
+	var balance_suite: RefCounted = (load("res://tests/test_missile_balance.gd") as GDScript).new() as RefCounted
+	balance_suite.call("run_all", self)
 	_restore_save_file(save_path, tmp_path, backup_exists, backup_bytes)
 	_stop_audio_players()
 	print("Tests finished: %d passed, %d failed." % [_passed, _failed])
@@ -71,6 +75,7 @@ func _reset_save_state(save_path: String, tmp_path: String) -> void:
 	_save_mgr.set("unlocked_arenas", PackedStringArray([ArenaCatalog.DEFAULT_ARENA_ID]))
 	_save_mgr.set("ads_removed", false)
 	_save_mgr.set("sfx_volume", 0.85)
+	_save_mgr.set("head_start_shield_armed", false)
 	_save_mgr.set("_coins_dirty", false)
 	_save_mgr.set("_settings_dirty", false)
 
@@ -301,8 +306,11 @@ func _test_ad_manager_gating() -> void:
 	_assert(not bool(_ad_mgr.call("maybe_show_interstitial", 30.0)), "AdManager cooldown blocks immediate repeat interstitial")
 	var adapter_script: GDScript = load("res://scripts/services/poing_admob_adapter.gd") as GDScript
 	var adapter: RefCounted = adapter_script.new() as RefCounted
+	var cb_state: Dictionary = {"count": 0}
+	adapter.set("_on_state_changed", func() -> void: cb_state["count"] = int(cb_state["count"]) + 1)
 	adapter.call("_finalize_consent_status")
 	_assert(bool(adapter.get("_can_request_ads")), "PoingAdMobAdapter allows ads when UMP singletons are absent")
+	_assert(int(cb_state["count"]) == 1, "PoingAdMobAdapter emits on_state_changed during consent finalize")
 
 
 func _test_billing_and_shop() -> void:
@@ -352,10 +360,122 @@ func _test_billing_and_shop() -> void:
 	})
 	_assert(bool(_save_mgr.get("ads_removed")), "BillingManager restores remove_ads via v3.3.0 query_purchases_response")
 	_save_mgr.call("set_ads_removed", false)
+	# Verify PBL 9.1.0 purchase_option_id filtering, unfetched errors, deferred auto-launch, and cancel
+	(_billing_mgr.get("_localized_prices") as Dictionary).clear()
+	(_billing_mgr.get("_loaded_products") as Dictionary).clear()
+	(_billing_mgr.get("_purchase_option_ids") as Dictionary).clear()
+	(_billing_mgr.get("_unfetched_codes") as Dictionary).clear()
+	var mock_client: MockBillingClient = MockBillingClient.new()
+	_billing_mgr.set("_client", mock_client)
+	_billing_mgr.set("_connected", true)
+	var fails: Array[String] = []
+	var fail_cb: Callable = func(_sku: String, reason: String) -> void: fails.append(reason)
+	_billing_mgr.connect("purchase_failed", fail_cb)
+	_billing_mgr.call("_on_query_product_details_response", {
+		"response_code": 0,
+		"product_details": [{
+			"product_id": "coins_1500",
+			"one_time_purchase_offer_details_list": [
+				{"offer_id": "promo_10", "purchase_option_id": "promo_buy", "offer_token": "tok_p", "formatted_price": "$1.99"},
+				{"offer_id": null, "purchase_option_id": "buy", "offer_token": "tok_b", "formatted_price": "$2.49"},
+			],
+		}, {
+			"product_id": "remove_ads",
+			"one_time_purchase_offer_details_list": [
+				{"offer_id": "launch", "purchase_option_id": "promo_only", "offer_token": "tok_x", "formatted_price": "$1.99"},
+			],
+		}],
+		"unfetched_products": [
+			{"product_id": "coins_500", "status_code": 3},
+			{"product_id": "coins_4000", "status_code": 4},
+		],
+	})
+	var opt_ids: Dictionary = _billing_mgr.get("_purchase_option_ids") as Dictionary
+	_assert(str(opt_ids.get("coins_1500", "")) == "buy", "BillingManager picks base offer purchase_option_id over promo offer")
+	_assert(not opt_ids.has("remove_ads"), "BillingManager ignores purchase_option_id when offer_id is non-null")
+	_assert(str(_billing_mgr.call("get_display_price", "coins_1500")) == "$2.49", "BillingManager displays base offer price")
+	_billing_mgr.call("purchase", "coins_500")
+	_assert(str(_billing_mgr.call("get_pending_purchase_sku")) == "coins_500" and mock_client.query_calls == 1, "BillingManager queues unfetched sku and queries catalog")
+	_billing_mgr.call("_on_query_product_details_response", {"response_code": 0, "product_details": [], "unfetched_products": [{"product_id": "coins_500", "status_code": 3}]})
+	_assert(fails.size() == 1 and fails[0] == "ITEM NOT SYNCED YET (3)", "BillingManager surfaces unfetched status 3 error")
+	_billing_mgr.call("purchase", "coins_4000")
+	_billing_mgr.call("_on_query_product_details_response", {"response_code": 0, "product_details": [], "unfetched_products": [{"product_id": "coins_4000", "status_code": 4}]})
+	_assert(fails.size() == 2 and fails[1] == "NO OFFER IN REGION (4)", "BillingManager surfaces unfetched status 4 error")
+	_billing_mgr.call("purchase", "coins_500")
+	_billing_mgr.call("_on_query_product_details_response", {
+		"response_code": 0,
+		"product_details": [{
+			"product_id": "coins_500",
+			"one_time_purchase_offer_details_list": [{"offer_id": null, "purchase_option_id": "buy", "offer_token": "tok_500", "formatted_price": "$0.99"}],
+		}],
+		"unfetched_products": [],
+	})
+	_assert(mock_client.purchase_calls.size() == 1 and mock_client.purchase_calls[0][0] == "coins_500" and mock_client.purchase_calls[0][1] == "buy", "BillingManager auto-launches deferred purchase with purchase_option_id")
+	_billing_mgr.call("purchase", "coins_4000")
+	_billing_mgr.call("cancel_pending_purchase")
+	_billing_mgr.call("_on_query_product_details_response", {
+		"response_code": 0,
+		"product_details": [{
+			"product_id": "coins_4000",
+			"one_time_purchase_offer_details_list": [{"offer_id": null, "purchase_option_id": "buy", "offer_token": "tok_4000", "formatted_price": "$4.99"}],
+		}],
+		"unfetched_products": [],
+	})
+	_assert(mock_client.purchase_calls.size() == 1, "BillingManager cancel_pending_purchase suppresses auto-launch")
+	# Verify real Android JNI PackedStringArray product_ids, repeatable consumables, acknowledge, and ALREADY_OWNED recovery
+	var successes: Array[String] = []
+	var ok_cb: Callable = func(_sku: String, summary: String) -> void: successes.append(summary)
+	_billing_mgr.connect("purchase_succeeded", ok_cb)
+	var jni_coins_base: int = int(_save_mgr.get("coins"))
+	_billing_mgr.call("_on_purchase_updated", {
+		"response_code": 0,
+		"purchases": [{"product_ids": PackedStringArray(["coins_500"]), "purchase_token": "tok_jni_1", "purchase_state": 1, "is_acknowledged": false}],
+	})
+	_assert(mock_client.consume_calls.size() == 1 and mock_client.consume_calls[0] == "tok_jni_1", "BillingManager consumes PackedStringArray consumable purchase")
+	_assert(int(_save_mgr.get("coins")) == jni_coins_base, "BillingManager waits for consume OK before granting JNI coins_500")
+	_billing_mgr.call("_on_consume_purchase_response", {"response_code": 0, "token": "tok_jni_1", "debug_message": ""})
+	_assert(int(_save_mgr.get("coins")) == jni_coins_base + 500, "BillingManager grants +500 coins after JNI consume OK")
+	_billing_mgr.call("_on_purchase_updated", {
+		"response_code": 0,
+		"purchases": [{"product_ids": PackedStringArray(["coins_500"]), "purchase_token": "tok_jni_2", "purchase_state": 1, "is_acknowledged": false}],
+	})
+	_billing_mgr.call("_on_consume_purchase_response", {"response_code": 0, "token": "tok_jni_2", "debug_message": ""})
+	_assert(mock_client.consume_calls.size() == 2 and int(_save_mgr.get("coins")) == jni_coins_base + 1000, "BillingManager allows repeating coins_500 purchase")
+	_save_mgr.call("set_ads_removed", false)
+	_billing_mgr.call("_on_query_purchases_response", {
+		"response_code": 0,
+		"purchases": [{"product_ids": PackedStringArray(["remove_ads"]), "purchase_token": "tok_jni_noads", "purchase_state": 1, "is_acknowledged": false}],
+	})
+	_assert(mock_client.acknowledge_calls.size() == 1 and mock_client.acknowledge_calls[0] == "tok_jni_noads" and bool(_save_mgr.get("ads_removed")), "BillingManager acknowledges and grants PackedStringArray remove_ads")
+	_save_mgr.call("set_ads_removed", false)
+	var ok_before_recover: int = successes.size()
+	var qp_before: int = mock_client.query_purchases_calls
+	_billing_mgr.call("_on_purchase_updated", {"response_code": 7, "debug_message": "Item already owned"})
+	_assert(mock_client.query_purchases_calls == qp_before + 1, "BillingManager queries purchases on ITEM_ALREADY_OWNED")
+	_billing_mgr.call("_on_query_purchases_response", {
+		"response_code": 0,
+		"purchases": [{"product_ids": PackedStringArray(["coins_500"]), "purchase_token": "tok_jni_stuck", "purchase_state": 1, "is_acknowledged": false}],
+	})
+	_assert(mock_client.consume_calls.size() == 3 and mock_client.consume_calls[2] == "tok_jni_stuck", "BillingManager recovers stuck PackedStringArray consumable via consume_purchase")
+	_assert(successes.size() == ok_before_recover, "BillingManager does not emit NOTHING TO RESTORE during async consume recovery")
+	_billing_mgr.call("_on_consume_purchase_response", {"response_code": 0, "token": "tok_jni_stuck", "debug_message": ""})
+	_assert(int(_save_mgr.get("coins")) == jni_coins_base + 1500, "BillingManager grants recovered stuck coins_500 on consume OK")
+	_billing_mgr.disconnect("purchase_succeeded", ok_cb)
+	_billing_mgr.disconnect("purchase_failed", fail_cb)
+	_billing_mgr.set("_client", null)
+	_billing_mgr.set("_connected", false)
+	_billing_mgr.set("_restore_requested", false)
+	_billing_mgr.set("_catalog_in_flight", false)
+	_billing_mgr.set("_catalog_queried", false)
+	_billing_mgr.set("_last_catalog_error", "")
+	_billing_mgr.set("_pending_purchase_sku", "")
+	mock_client.free()
 	(_billing_mgr.get("_localized_prices") as Dictionary).clear()
 	(_billing_mgr.get("_loaded_products") as Dictionary).clear()
 	(_billing_mgr.get("_processed_tokens") as Dictionary).clear()
 	(_billing_mgr.get("_pending_consume_skus") as Dictionary).clear()
+	(_billing_mgr.get("_purchase_option_ids") as Dictionary).clear()
+	(_billing_mgr.get("_unfetched_codes") as Dictionary).clear()
 
 
 func _has_node_class(node: Node, target_class: String) -> bool:
@@ -402,8 +522,21 @@ func _test_world_integration() -> void:
 	_assert(int(ground_mat.get_shader_parameter("arena_mode")) == 2, "World sets shader arena_mode 2 for ice")
 	var shop_node: Control = world.get_node("UILayer/ShopPanel") as Control
 	var router: RefCounted = world.get("_ui") as RefCounted
+	var saved_mock_overlay: Variant = _ad_mgr.get("_mock_overlay")
+	_ad_mgr.set("_mock_overlay", null)
 	router.call("open_shop", "menu")
 	_assert(shop_node.visible, "UIRouter opens ShopPanel")
+	var ad_btn: Button = shop_node.get("_ad_btn") as Button
+	_assert(ad_btn != null and ad_btn.text == "LOADING" and ad_btn.disabled, "ShopPanel WATCH AD starts disabled LOADING when ad not ready")
+	_ad_mgr.set("_mock_overlay", saved_mock_overlay)
+	_events.emit_signal("ad_availability_changed")
+	_assert(ad_btn.text == "WATCH AD" and not ad_btn.disabled, "ShopPanel WATCH AD enables automatically on ad_availability_changed")
+	_ad_mgr.set("_mock_overlay", null)
+	_events.emit_signal("ad_closed", "rewarded", true)
+	_assert(ad_btn.text == "LOADING" and ad_btn.disabled, "ShopPanel WATCH AD returns to LOADING on ad_closed while reloading")
+	_ad_mgr.set("_mock_overlay", saved_mock_overlay)
+	_events.emit_signal("ad_availability_changed")
+	_assert(ad_btn.text == "WATCH AD" and not ad_btn.disabled, "ShopPanel WATCH AD re-enables automatically after reload")
 	var c0: int = int(_save_mgr.get("coins"))
 	shop_node.set("_pending_ad_reward", true)
 	_events.emit_signal("ad_reward_granted", "shop_coins")
@@ -451,3 +584,31 @@ func _test_world_integration() -> void:
 	_assert(not bool(barrage.get("_warning_active")), "EMP cancels telegraphed BarrageManager warning")
 	paused = false
 	world.free()
+
+
+class MockBillingClient extends Node:
+	var query_calls: int = 0
+	var start_calls: int = 0
+	var query_purchases_calls: int = 0
+	var purchase_calls: Array[Array] = []
+	var consume_calls: Array[String] = []
+	var acknowledge_calls: Array[String] = []
+
+	func start_connection() -> void:
+		start_calls += 1
+
+	func query_product_details(_skus: PackedStringArray, _type: int) -> void:
+		query_calls += 1
+
+	func query_purchases(_type: int) -> void:
+		query_purchases_calls += 1
+
+	func consume_purchase(token: String) -> void:
+		consume_calls.append(token)
+
+	func acknowledge_purchase(token: String) -> void:
+		acknowledge_calls.append(token)
+
+	func purchase(sku: String, opt: String = "") -> Dictionary:
+		purchase_calls.append([sku, opt])
+		return {"response_code": 0, "debug_message": ""}

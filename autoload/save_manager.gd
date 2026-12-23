@@ -26,6 +26,7 @@ var sfx_enabled: bool = true
 var sfx_volume: float = 0.85
 var screen_shake_enabled: bool = true
 var haptics_enabled: bool = true
+var head_start_shield_armed: bool = false
 var _coins_dirty: bool = false
 var _settings_dirty: bool = false
 
@@ -140,6 +141,20 @@ func add_coins(amount: int, save_immediately: bool = false) -> void:
 	if save_immediately:
 		save_data()
 	GameEvents.wallet_changed.emit(coins)
+
+func spend_coins(amount: int, save_immediately: bool = true) -> bool:
+	if amount <= 0 or coins < amount:
+		return false
+	var prev_coins: int = coins
+	var prev_dirty: bool = _coins_dirty
+	coins -= amount
+	_coins_dirty = true
+	if save_immediately and not save_data():
+		coins = prev_coins
+		_coins_dirty = prev_dirty
+		return false
+	GameEvents.wallet_changed.emit(coins)
+	return true
 
 func flush_pending() -> void:
 	if _coins_dirty or _settings_dirty: save_data()

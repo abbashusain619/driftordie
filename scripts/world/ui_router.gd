@@ -86,9 +86,12 @@ func enter_pause() -> void:
 	pause_menu.visible = true
 
 
-func enter_revive(cause: String) -> void:
+func enter_revive(cause: String, prompt_state: Dictionary = {}) -> void:
 	hide_gameplay_inputs(false)
-	revive_prompt.call("open_prompt", cause)
+	var can_ad: bool = bool(prompt_state.get("can_ad", true))
+	var coin_cost: int = int(prompt_state.get("coin_cost", 0))
+	var wallet_coins: int = int(prompt_state.get("wallet_coins", SaveManager.coins))
+	revive_prompt.call("open_prompt", cause, can_ad, coin_cost, wallet_coins)
 	set_panels(false, false, false, false, false, false, true)
 
 

@@ -5,6 +5,7 @@ signal purchase_succeeded(sku_id: String, summary: String)
 signal purchase_failed(sku_id: String, reason: String)
 
 const BillingClientScript: GDScript = preload("res://addons/GodotGooglePlayBilling/BillingClient.gd")
+const CatalogHelper = preload("res://scripts/services/billing_catalog_helper.gd")
 const RESPONSE_OK: int = 0
 const RESPONSE_USER_CANCELED: int = 1
 const RESPONSE_ITEM_ALREADY_OWNED: int = 7
@@ -26,6 +27,12 @@ var _localized_prices: Dictionary = {}
 var _loaded_products: Dictionary = {}
 var _processed_tokens: Dictionary = {}
 var _pending_consume_skus: Dictionary = {}
+var _purchase_option_ids: Dictionary = {}
+var _unfetched_codes: Dictionary = {}
+var _catalog_in_flight: bool = false
+var _catalog_queried: bool = false
+var _last_catalog_error: String = ""
+var _pending_purchase_sku: String = ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -65,11 +72,36 @@ func get_display_price(sku_id: String) -> String:
 	if _localized_prices.has(sku_id): return str(_localized_prices[sku_id])
 	return str(get_product(sku_id).get("fallback_price", ""))
 
+func refresh_catalog() -> void:
+	if _client == null: return
+	if not _connected: _client.call("start_connection"); return
+	if _loaded_products.size() < PRODUCTS.size() and not _catalog_in_flight: _query_catalog()
+
+func cancel_pending_purchase() -> void:
+	_pending_purchase_sku = ""
+
+func get_pending_purchase_sku() -> String:
+	return _pending_purchase_sku
+
+func get_store_status_text() -> String:
+	return CatalogHelper.format_store_status(is_live_store_ready(), is_mock_mode(), _client != null, _loaded_products.size(), _catalog_in_flight, _catalog_queried, _last_catalog_error, _unfetched_codes)
+
 func _query_catalog() -> void:
 	if _client == null or not _connected: return
+	_catalog_in_flight = true
+	_last_catalog_error = ""
 	var skus: PackedStringArray = PackedStringArray()
 	for prod in PRODUCTS: skus.append(str(prod["sku"]))
 	_client.call("query_product_details", skus, PRODUCT_TYPE_INAPP)
+
+func _launch_purchase(sku_id: String) -> bool:
+	var opt_id: String = str(_purchase_option_ids.get(sku_id, ""))
+	var res: Variant = _client.call("purchase", sku_id, opt_id) if opt_id != "" else _client.call("purchase", sku_id)
+	if res is Dictionary:
+		var code: int = int((res as Dictionary).get("response_code", RESPONSE_OK))
+		if code == RESPONSE_ITEM_ALREADY_OWNED: _client.call("query_purchases", PRODUCT_TYPE_INAPP); return false
+		if code != RESPONSE_OK: purchase_failed.emit(sku_id, CatalogHelper.format_error(code, str((res as Dictionary).get("debug_message", "")))); return false
+	return true
 
 func purchase(sku_id: String) -> bool:
 	var prod: Dictionary = get_product(sku_id)
@@ -79,18 +111,17 @@ func purchase(sku_id: String) -> bool:
 		purchase_failed.emit(sku_id, "ALREADY OWNED"); return false
 	if _client != null:
 		if not _connected:
+			_pending_purchase_sku = sku_id
 			_client.call("start_connection")
-			purchase_failed.emit(sku_id, "CONNECTING TO PLAY..."); return false
+			store_updated.emit()
+			return false
 		if not _loaded_products.has(sku_id):
-			_query_catalog()
-			purchase_failed.emit(sku_id, "LOADING STORE ITEM..."); return false
-		var res: Variant = _client.call("purchase", sku_id)
-		if res is Dictionary:
-			var code: int = int((res as Dictionary).get("response_code", RESPONSE_OK))
-			if code != RESPONSE_OK:
-				purchase_failed.emit(sku_id, _format_error(code, str((res as Dictionary).get("debug_message", ""))))
-				return false
-		return true
+			_pending_purchase_sku = sku_id
+			if not _catalog_in_flight: _query_catalog()
+			store_updated.emit()
+			return false
+		_pending_purchase_sku = ""
+		return _launch_purchase(sku_id)
 	if is_mock_mode():
 		_grant_product(sku_id, "TEST "); return true
 	purchase_failed.emit(sku_id, "GOOGLE PLAY BILLING NOT LINKED")
@@ -123,11 +154,6 @@ func _grant_product(sku_id: String, prefix: String = "", emit_signal: bool = tru
 			if emit_signal: purchase_succeeded.emit(sku_id, "%s+%d COINS" % [prefix, gain])
 	store_updated.emit()
 
-func _format_error(code: int, msg: String) -> String:
-	if code == RESPONSE_USER_CANCELED: return "PURCHASE CANCELLED"
-	if msg != "": return msg.to_upper().substr(0, 32)
-	return "STORE ERROR (%d)" % code
-
 func _on_connected() -> void:
 	_connected = true
 	_query_catalog()
@@ -137,24 +163,24 @@ func _on_connected() -> void:
 func _on_disconnected() -> void:
 	_connected = false; store_updated.emit()
 
-func _on_connect_error(_code: int, _msg: String) -> void:
-	_connected = false; store_updated.emit()
+func _on_connect_error(code: int, msg: String) -> void:
+	_connected = false; _catalog_in_flight = false
+	if _pending_purchase_sku != "":
+		var pending_sku: String = _pending_purchase_sku
+		_pending_purchase_sku = ""
+		purchase_failed.emit(pending_sku, CatalogHelper.format_error(code, msg))
+	store_updated.emit()
 
 func _on_query_product_details_response(response: Dictionary) -> void:
-	if int(response.get("response_code", -1)) == RESPONSE_OK:
-		var details: Array = response.get("product_details", [])
-		for item in details:
-			if not (item is Dictionary): continue
-			var d: Dictionary = item as Dictionary
-			var pid: String = str(d.get("product_id", ""))
-			if pid == "": continue
-			_loaded_products[pid] = true
-			var offers_var: Variant = d.get("one_time_purchase_offer_details_list", [])
-			if offers_var is Array and not (offers_var as Array).is_empty():
-				var first_offer: Variant = (offers_var as Array)[0]
-				if first_offer is Dictionary:
-					var price: String = str((first_offer as Dictionary).get("formatted_price", ""))
-					if price != "": _localized_prices[pid] = price
+	_catalog_in_flight = false; _catalog_queried = true
+	_last_catalog_error = CatalogHelper.apply_product_details_response(response, _loaded_products, _localized_prices, _purchase_option_ids, _unfetched_codes)
+	if _pending_purchase_sku != "":
+		var pending_sku: String = _pending_purchase_sku
+		_pending_purchase_sku = ""
+		if _loaded_products.has(pending_sku):
+			_launch_purchase(pending_sku)
+		else:
+			purchase_failed.emit(pending_sku, CatalogHelper.format_missing_sku_error(pending_sku, _last_catalog_error, _unfetched_codes))
 	store_updated.emit()
 
 func _on_purchase_updated(response: Dictionary) -> void:
@@ -163,24 +189,24 @@ func _on_purchase_updated(response: Dictionary) -> void:
 func _on_query_purchases_response(response: Dictionary) -> void:
 	var was_restore: bool = _restore_requested
 	_restore_requested = false
-	var granted_any: bool = _process_purchases_response(response, true)
-	if was_restore and int(response.get("response_code", -1)) == RESPONSE_OK and not granted_any:
+	var handled_any: bool = _process_purchases_response(response, true, was_restore)
+	if was_restore and int(response.get("response_code", -1)) == RESPONSE_OK and not handled_any:
 		purchase_succeeded.emit("", "NO ADS RESTORED" if SaveManager.ads_removed else "NOTHING TO RESTORE")
 		store_updated.emit()
 
-func _process_purchases_response(response: Dictionary, is_query: bool) -> bool:
+func _process_purchases_response(response: Dictionary, is_query: bool, emit_query_errors: bool = false) -> bool:
 	var code: int = int(response.get("response_code", -1))
 	if code != RESPONSE_OK:
 		if code == RESPONSE_ITEM_ALREADY_OWNED and _client != null and not is_query:
-			_restore_requested = true; _client.call("query_purchases", PRODUCT_TYPE_INAPP)
-		elif not is_query or _restore_requested:
-			purchase_failed.emit("", _format_error(code, str(response.get("debug_message", ""))))
+			_client.call("query_purchases", PRODUCT_TYPE_INAPP)
+		elif not is_query or emit_query_errors:
+			purchase_failed.emit("", CatalogHelper.format_error(code, str(response.get("debug_message", ""))))
 		return false
-	var purchases: Array = response.get("purchases", [])
-	return _handle_purchases(purchases, is_query)
+	var purchases_var: Variant = response.get("purchases", [])
+	return _handle_purchases(purchases_var as Array, is_query) if purchases_var is Array else false
 
 func _handle_purchases(purchases: Array, is_query: bool) -> bool:
-	var granted_any: bool = false
+	var handled_any: bool = false
 	for item in purchases:
 		if not (item is Dictionary): continue
 		var p: Dictionary = item as Dictionary
@@ -190,12 +216,13 @@ func _handle_purchases(purchases: Array, is_query: bool) -> bool:
 			continue
 		if state != PURCHASE_STATE_PURCHASED: continue
 		var token: String = str(p.get("purchase_token", ""))
-		var sku: String = _extract_product_id(p)
+		var sku: String = CatalogHelper.extract_product_id(p)
 		if token == "" or sku == "" or _processed_tokens.has(token) or _pending_consume_skus.has(token): continue
 		var prod: Dictionary = get_product(sku)
 		if prod.is_empty(): continue
 		if bool(prod.get("consumable", false)):
 			_pending_consume_skus[token] = sku
+			handled_any = true
 			if _client != null: _client.call("consume_purchase", token)
 		else:
 			_processed_tokens[token] = true
@@ -203,13 +230,8 @@ func _handle_purchases(purchases: Array, is_query: bool) -> bool:
 				_client.call("acknowledge_purchase", token)
 			var already_owned: bool = (sku == "remove_ads" and SaveManager.ads_removed)
 			_grant_product(sku, "", not (is_query and already_owned))
-			granted_any = granted_any or not already_owned
-	return granted_any
-
-func _extract_product_id(purchase_dict: Dictionary) -> String:
-	var ids_var: Variant = purchase_dict.get("product_ids", [])
-	if ids_var is Array and not (ids_var as Array).is_empty(): return str((ids_var as Array)[0])
-	return ""
+			handled_any = handled_any or not already_owned
+	return handled_any
 
 func _on_consume_purchase_response(response: Dictionary) -> void:
 	var code: int = int(response.get("response_code", -1))
@@ -221,7 +243,7 @@ func _on_consume_purchase_response(response: Dictionary) -> void:
 		_processed_tokens[token] = true
 		_grant_product(sku)
 	elif sku != "":
-		purchase_failed.emit(sku, _format_error(code, str(response.get("debug_message", ""))))
+		purchase_failed.emit(sku, CatalogHelper.format_error(code, str(response.get("debug_message", ""))))
 
 func _on_acknowledge_purchase_response(_response: Dictionary) -> void:
 	store_updated.emit()

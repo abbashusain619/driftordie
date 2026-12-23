@@ -13,3 +13,4 @@ fuel_time = 10.0
 missile_color = Color(0.851, 0.306, 0.157, 1)
 score_value = 75
 threat_group = &"mini_missile"
+closing_efficiency = 0.963
