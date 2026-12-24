@@ -8,13 +8,18 @@ signal main_menu_pressed()
 
 const RevivePolicy = preload("res://scripts/world/revive_policy.gd")
 const MenuDockBuilder = preload("res://scripts/ui/menu_dock_builder.gd")
+const CarRecords = preload("res://scripts/utilities/car_records.gd")
+const RunReceipt = preload("res://scripts/world/run_receipt.gd")
 
 var _safe_margin: MarginContainer = null
 var _cause_lbl: Label = null
+var _car_lbl: Label = null
 var _run_tag_lbl: Label = null
-var _new_best_lbl: Label = null
+var _score_badge_panel: PanelContainer = null
+var _score_badge_lbl: Label = null
 var _score_val: Label = null
-var _best_val: Label = null
+var _time_badge_panel: PanelContainer = null
+var _time_badge_lbl: Label = null
 var _time_val: Label = null
 var _kills_val: Label = null
 var _combo_val: Label = null
@@ -72,7 +77,7 @@ func _build_ui() -> void:
 	card.add_theme_stylebox_override("panel", UIThemeHelper.make_panel(UIThemeHelper.COL_RED, 0.96, 0, 3))
 	center.add_child(card)
 	var box: VBoxContainer = VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 8)
 	card.add_child(box)
 
 	var title: Label = Label.new()
@@ -85,26 +90,30 @@ func _build_ui() -> void:
 	_cause_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UIThemeHelper.style_label(_cause_lbl, 14, UIThemeHelper.COL_MUTED, 1)
 	box.add_child(_cause_lbl)
+	_car_lbl = Label.new()
+	_car_lbl.text = str(CarCatalog.get_car(CarCatalog.DEFAULT_CAR_ID)["name"])
+	_car_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIThemeHelper.style_label(_car_lbl, 14, UIThemeHelper.COL_CREAM, 2)
+	box.add_child(_car_lbl)
 	_run_tag_lbl = Label.new()
 	_run_tag_lbl.text = "CLEAN RUN"
 	_run_tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UIThemeHelper.style_label(_run_tag_lbl, 14, UIThemeHelper.COL_GREEN, 2)
 	box.add_child(_run_tag_lbl)
-	_new_best_lbl = Label.new()
-	_new_best_lbl.text = "NEW HI-SCORE!"
-	_new_best_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_new_best_lbl.visible = false
-	UIThemeHelper.style_label(_new_best_lbl, 18, UIThemeHelper.COL_GOLD, 2)
-	box.add_child(_new_best_lbl)
 
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 16)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("v_separation", 7)
 	box.add_child(grid)
-	_score_val = _add_stat_row(grid, "SCORE", UIThemeHelper.COL_CREAM)
-	_best_val = _add_stat_row(grid, "HI-SCORE", UIThemeHelper.COL_GOLD)
-	_time_val = _add_stat_row(grid, "TIME", UIThemeHelper.COL_CREAM)
+	var time_row: Dictionary = _add_badged_stat_row(grid, "TIME", "00:00")
+	_time_badge_panel = time_row["panel"] as PanelContainer
+	_time_badge_lbl = time_row["badge"] as Label
+	_time_val = time_row["val"] as Label
+	var score_row: Dictionary = _add_badged_stat_row(grid, "SCORE", "0")
+	_score_badge_panel = score_row["panel"] as PanelContainer
+	_score_badge_lbl = score_row["badge"] as Label
+	_score_val = score_row["val"] as Label
 	_kills_val = _add_stat_row(grid, "KILLS", UIThemeHelper.COL_GREEN)
 	_combo_val = _add_stat_row(grid, "MAX COMBO", UIThemeHelper.COL_ORANGE)
 	_coins_val = _add_stat_row(grid, "COINS", UIThemeHelper.COL_GOLD)
@@ -166,23 +175,69 @@ func _add_stat_row(grid: GridContainer, label_text: String, val_color: Color) ->
 	return v
 
 
-func show_results(cause: String, score: int, best_score: int, survival_time: float, kills: int, max_combo: int, is_new_best: bool, run_coins: int = 0, total_coins: int = 0, revives_used: int = 0) -> void:
+func _add_badged_stat_row(grid: GridContainer, label_text: String, initial_val: String) -> Dictionary:
+	var k: Label = Label.new()
+	k.text = label_text
+	k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIThemeHelper.style_label(k, 14, UIThemeHelper.COL_MUTED, 1)
+	grid.add_child(k)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 8)
+	grid.add_child(row)
+	var badge_panel: PanelContainer = PanelContainer.new()
+	badge_panel.visible = false
+	badge_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(badge_panel)
+	var badge_lbl: Label = Label.new()
+	badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge_panel.add_child(badge_lbl)
+	var v: Label = Label.new()
+	v.text = initial_val
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UIThemeHelper.style_label(v, 18, UIThemeHelper.COL_CREAM, 2)
+	row.add_child(v)
+	return {"panel": badge_panel, "badge": badge_lbl, "val": v}
+
+
+func _apply_row_badge(panel: PanelContainer, badge_lbl: Label, val_lbl: Label, tag: String) -> void:
+	if panel == null or badge_lbl == null:
+		return
+	if tag.is_empty():
+		panel.visible = false
+		if val_lbl != null: val_lbl.add_theme_color_override("font_color", UIThemeHelper.COL_CREAM)
+		return
+	panel.visible = true
+	badge_lbl.text = tag
+	if tag == CarRecords.BEST_TAG_CLEAN:
+		panel.add_theme_stylebox_override("panel", UIThemeHelper.make_badge(UIThemeHelper.COL_GREEN, UIThemeHelper.COL_CREAM))
+		UIThemeHelper.style_label(badge_lbl, 11, UIThemeHelper.COL_CREAM, 0)
+		if val_lbl != null: val_lbl.add_theme_color_override("font_color", UIThemeHelper.COL_CREAM)
+	else:
+		panel.add_theme_stylebox_override("panel", UIThemeHelper.make_badge(UIThemeHelper.COL_GOLD, UIThemeHelper.COL_INK))
+		UIThemeHelper.style_label(badge_lbl, 11, UIThemeHelper.COL_INK, 0)
+		if val_lbl != null: val_lbl.add_theme_color_override("font_color", UIThemeHelper.COL_GOLD)
+
+
+func show_results(cause: String, score: int, _best_score: int, survival_time: float, kills: int, max_combo: int, is_new_best: bool, run_coins: int = 0, total_coins: int = 0, revives_used: int = 0, receipt: Dictionary = {}) -> void:
 	_last_run_coins = run_coins
 	_double_claimed = false
 	_revives_used = maxi(revives_used, 0)
 	_shield_denied_timer = 0.0
 	if _cause_lbl != null: _cause_lbl.text = "HIT: %s" % cause
+	var raw_car_id: String = str(receipt.get("car_id", SaveManager.selected_car))
+	var car_id: String = raw_car_id if CarCatalog.is_valid_id(raw_car_id) else CarCatalog.DEFAULT_CAR_ID
+	if _car_lbl != null: _car_lbl.text = str(CarCatalog.get_car(car_id)["name"])
 	if _run_tag_lbl != null:
-		if _revives_used <= 0:
-			_run_tag_lbl.text = "CLEAN RUN"
-			UIThemeHelper.style_label(_run_tag_lbl, 14, UIThemeHelper.COL_GREEN, 2)
-		else:
-			_run_tag_lbl.text = "REVIVED x%d" % _revives_used
-			UIThemeHelper.style_label(_run_tag_lbl, 14, UIThemeHelper.COL_GOLD, 2)
-	if _new_best_lbl != null: _new_best_lbl.visible = is_new_best
+		var powerups: PackedStringArray = RunReceipt.sanitize_powerups(receipt.get("pre_powerups", PackedStringArray()))
+		var tag_info: Dictionary = RunReceipt.format_run_tag(_revives_used, powerups)
+		var tag_text: String = str(tag_info["text"])
+		_run_tag_lbl.text = tag_text
+		UIThemeHelper.style_label(_run_tag_lbl, 13 if tag_text.length() > 16 else 14, tag_info["color"] as Color, 2)
 	if _score_val != null: _score_val.text = str(score)
-	if _best_val != null: _best_val.text = str(best_score)
+	_apply_row_badge(_score_badge_panel, _score_badge_lbl, _score_val, CarRecords.BEST_TAG_OVERALL if is_new_best else "")
 	if _time_val != null: _time_val.text = UIThemeHelper.format_time(survival_time)
+	_apply_row_badge(_time_badge_panel, _time_badge_lbl, _time_val, str(receipt.get("time_best_tag", "")))
 	if _kills_val != null: _kills_val.text = str(kills)
 	if _combo_val != null: _combo_val.text = "x%d" % max_combo
 	refresh_wallet(total_coins)

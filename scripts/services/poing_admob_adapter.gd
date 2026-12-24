@@ -221,6 +221,12 @@ func _attach_rewarded_callbacks(ad: RewardedAd) -> void:
 	ad.full_screen_content_callback = cbs
 
 
+func consume_pending_earned_reward() -> bool:
+	var earned: bool = _earned_reward_flag
+	_earned_reward_flag = false
+	return earned
+
+
 func _finish_rewarded() -> void:
 	var earned: bool = _earned_reward_flag
 	_earned_reward_flag = false

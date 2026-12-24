@@ -43,12 +43,12 @@ func spawn_floating_text(world_pos: Vector2, text: String, color: Color, font_si
 	ft.call("setup", text, color, font_size)
 
 
-func spawn_emp_ring(origin: Vector2, radius: float, duration: float = 0.50) -> void:
+func spawn_emp_ring(origin: Vector2, radius: float, duration: float = 0.50, cause: String = "emp") -> void:
 	if over_layer == null:
 		return
 	var ring: Node2D = EmpRingScene.instantiate() as Node2D
 	over_layer.add_child(ring)
-	ring.call("setup", origin, radius, duration)
+	ring.call("setup", origin, radius, duration, cause)
 
 
 func play_kill_feedback(pos: Vector2, explosion_color: Color, label_txt: String, text_color: Color, radius: float, duration: float, font_size: int, combo: int, shake: float, vibrate_ms: int, pitch_base: float, pitch_step: float) -> void:
@@ -60,8 +60,8 @@ func play_kill_feedback(pos: Vector2, explosion_color: Color, label_txt: String,
 	GameEvents.camera_shake_requested.emit(shake)
 
 
-func play_emp_feedback(origin: Vector2, radius: float) -> void:
-	spawn_emp_ring(origin, radius, 0.50)
+func play_emp_feedback(origin: Vector2, radius: float, cause: String = "emp") -> void:
+	spawn_emp_ring(origin, radius, 0.50, cause)
 	AudioManager.play("emp")
 	AudioManager.vibrate(55)
 	GameEvents.camera_shake_requested.emit(0.42)

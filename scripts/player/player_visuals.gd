@@ -9,20 +9,30 @@ const ORANGE: Color = Color(0.910, 0.416, 0.090, 1.0)
 const BLUE: Color = Color(0.184, 0.431, 0.647, 1.0)
 
 var _car_id: String = CarCatalog.DEFAULT_CAR_ID
+var _cached_tex: ImageTexture = null
 var _is_active: bool = false
 var _has_shield: bool = false
 var _boost_timer: float = 0.0
 var _boost_ratio: float = 0.0
 var _invuln_timer: float = 0.0
 var _pulse_time: float = 0.0
+var _last_drawn_rot: float = 999.0
+var _last_active: bool = false
+var _last_shield: bool = false
+var _last_boosting: bool = false
+var _last_flicker: int = -1
+var _last_lit: int = -1
+var _last_invuln_blink: int = -1
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_cached_tex = CarCatalog.get_sprite(_car_id)
 
 
 func set_car_id(car_id: String) -> void:
 	_car_id = car_id
+	_cached_tex = CarCatalog.get_sprite(_car_id)
 	queue_redraw()
 
 
@@ -40,7 +50,34 @@ func update_state(
 	_boost_ratio = boost_ratio
 	_invuln_timer = invuln_timer
 	_pulse_time = pulse_time
-	queue_redraw()
+
+	var parent_node: Node2D = get_parent() as Node2D
+	var parent_rot: float = parent_node.rotation if parent_node != null else 0.0
+	var boosting: bool = boost_timer > 0.0
+	var flicker: int = int(pulse_time * 24.0) % 3 if (boosting and is_active) else -1
+	var lit: int = int(ceil(boost_ratio * 8.0)) if boosting else -1
+	var invuln_blink: int = (int(invuln_timer * 14.0) % 2) if invuln_timer > 0.0 else -1
+
+	var dirty: bool = has_shield
+	if not dirty:
+		dirty = (
+			is_active != _last_active
+			or has_shield != _last_shield
+			or boosting != _last_boosting
+			or flicker != _last_flicker
+			or lit != _last_lit
+			or invuln_blink != _last_invuln_blink
+			or absf(parent_rot - _last_drawn_rot) > 0.015
+		)
+	if dirty:
+		_last_active = is_active
+		_last_shield = has_shield
+		_last_boosting = boosting
+		_last_flicker = flicker
+		_last_lit = lit
+		_last_invuln_blink = invuln_blink
+		_last_drawn_rot = parent_rot
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -48,7 +85,9 @@ func _draw() -> void:
 	if _invuln_timer > 0.0:
 		blink_alpha = 0.40 if int(_invuln_timer * 14.0) % 2 == 0 else 1.0
 
-	var tex: ImageTexture = CarCatalog.get_sprite(_car_id)
+	if _cached_tex == null:
+		_cached_tex = CarCatalog.get_sprite(_car_id)
+	var tex: ImageTexture = _cached_tex
 	var draw_size: Vector2 = Vector2(tex.get_width(), tex.get_height()) * CAR_SCALE
 	var half: Vector2 = draw_size * 0.5
 	var parent_node: Node2D = get_parent() as Node2D

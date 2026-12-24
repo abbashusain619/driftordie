@@ -12,6 +12,8 @@ var age: float = 0.0
 
 var _collected: bool = false
 var _pulse_time: float = 0.0
+var _last_bob_y: float = -999.0
+var _last_blink: int = -1
 
 
 func _ready() -> void:
@@ -22,6 +24,8 @@ func _ready() -> void:
 
 func setup(type_val: Type) -> void:
 	pickup_type = type_val
+	_last_bob_y = -999.0
+	_last_blink = -1
 	queue_redraw()
 
 
@@ -39,7 +43,12 @@ func get_pickup_color() -> Color:
 func _physics_process(delta: float) -> void:
 	age += delta
 	_pulse_time += delta
-	queue_redraw()
+	var bob_y: float = round(sin(_pulse_time * 6.0) * 3.0)
+	var blink: int = int(_pulse_time * 6.0) % 2
+	if bob_y != _last_bob_y or blink != _last_blink:
+		_last_bob_y = bob_y
+		_last_blink = blink
+		queue_redraw()
 
 
 func _on_body_entered(body: Node2D) -> void:

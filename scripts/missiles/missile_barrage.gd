@@ -20,6 +20,7 @@ func launch() -> void:
 	launched = true
 	arm_timer = 0.08
 	visible = true
+	reset_physics_interpolation()
 	set_deferred("monitoring", true)
 	set_deferred("monitorable", true)
 	if exhaust_particles != null:

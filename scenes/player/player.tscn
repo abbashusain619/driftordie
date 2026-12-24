@@ -20,6 +20,7 @@ script = ExtResource("3_pvis")
 shape = SubResource("RectangleShape2D_cfm7u")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=487238635]
+process_callback = 0
 ignore_rotation = true
 script = ExtResource("2_gcam")
 

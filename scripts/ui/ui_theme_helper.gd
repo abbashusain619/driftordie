@@ -118,6 +118,19 @@ static func make_progress_fill(color: Color) -> StyleBoxFlat:
 	return sb
 
 
+static func make_badge(bg_color: Color, border_color: Color) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = bg_color
+	sb.border_color = border_color
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(0)
+	sb.content_margin_left = 6.0
+	sb.content_margin_right = 6.0
+	sb.content_margin_top = 2.0
+	sb.content_margin_bottom = 2.0
+	return sb
+
+
 static func format_time(seconds: float) -> String:
 	var total: int = maxi(int(floor(seconds)), 0)
 	var mins: int = total / 60

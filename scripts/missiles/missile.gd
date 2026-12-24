@@ -165,6 +165,7 @@ func _on_fuel_timer_timeout() -> void:
 	queue_redraw()
 
 	var tween: Tween = create_tween()
+	tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.set_parallel(true)
 	tween.tween_property(self, "scale", Vector2.ZERO, 0.85)
 	tween.tween_property(self, "modulate:a", 0.0, 0.85)
@@ -172,10 +173,10 @@ func _on_fuel_timer_timeout() -> void:
 	tween.tween_callback(queue_free)
 
 
-func detonate_by_emp() -> void:
+func detonate_by_emp(cause: String = "emp") -> void:
 	if is_destroyed or is_dying or not launched:
 		return
-	GameEvents.missile_destroyed.emit(global_position, missile_color, "emp", score_value)
+	GameEvents.missile_destroyed.emit(global_position, missile_color, cause, score_value)
 	_destroy_silently()
 
 

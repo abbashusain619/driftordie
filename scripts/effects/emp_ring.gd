@@ -10,13 +10,15 @@ var _max_radius: float = 780.0
 var _duration: float = 0.50
 var _elapsed: float = 0.0
 var _current_radius: float = 0.0
+var _cause: String = "emp"
 
 
-func setup(origin: Vector2, max_radius: float = 780.0, duration: float = 0.50) -> void:
+func setup(origin: Vector2, max_radius: float = 780.0, duration: float = 0.50, cause: String = "emp") -> void:
 	_origin = origin
 	global_position = origin
 	_max_radius = maxf(max_radius, 100.0)
 	_duration = maxf(duration, 0.2)
+	_cause = cause
 	_elapsed = 0.0
 	_current_radius = 0.0
 	queue_redraw()
@@ -43,13 +45,13 @@ func _sweep_missiles() -> void:
 			if not is_instance_valid(node):
 				continue
 			if group_name == "missile" and node.has_method("cancel_warning_in_radius"):
-				node.call("cancel_warning_in_radius", _origin, _current_radius)
+				node.call("cancel_warning_in_radius", _origin, _current_radius, _cause)
 			elif node is BaseMissile:
 				var missile: BaseMissile = node as BaseMissile
 				if not missile.launched or missile.is_destroyed or missile.is_dying:
 					continue
 				if missile.global_position.distance_to(_origin) <= _current_radius:
-					missile.detonate_by_emp()
+					missile.detonate_by_emp(_cause)
 
 
 func _draw() -> void:

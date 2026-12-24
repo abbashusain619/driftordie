@@ -7,7 +7,7 @@ var _animated: bool = false
 
 
 func _ready() -> void:
-	pass
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 
 func setup(text: String, color: Color, font_size: int = 22) -> void:

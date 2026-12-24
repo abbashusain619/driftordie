@@ -98,7 +98,7 @@ func _test_spend_coins(runner: SceneTree) -> void:
 
 	runner.call("_assert", bool(save_mgr.call("spend_coins", 35, true)), "spend_coins accepts affordable amount")
 	runner.call("_assert", int(save_mgr.get("coins")) == 45 and emitted == [45], "spend_coins deducts atomically and emits wallet_changed")
-	runner.call("_assert", FileAccess.file_exists("user://save_data.cfg") and not FileAccess.file_exists("user://save_data.cfg.tmp"), "spend_coins performs atomic save without .tmp leftover")
+	runner.call("_assert", FileAccess.file_exists("user://save_data.dat") and not FileAccess.file_exists("user://save_data.dat.tmp"), "spend_coins performs atomic save without .tmp leftover")
 	save_mgr.set("coins", 0)
 	save_mgr.call("load_data")
 	runner.call("_assert", int(save_mgr.get("coins")) == 45, "spend_coins persists deducted wallet across reload")

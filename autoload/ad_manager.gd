@@ -1,6 +1,6 @@
 extends Node
 
-const MockAdOverlayScript: GDScript = preload("res://scripts/ui/mock_ad_overlay.gd")
+const MOCK_OVERLAY_PATH: String = "res://scripts/ui/mock_ad_overlay.gd"
 
 # Toggle to false ONLY when exporting a real release build with your own live AdMob unit IDs.
 const USE_TEST_AD_UNITS: bool = true
@@ -22,7 +22,7 @@ const IOS_REWARDED_LIVE_ID: String = ""
 const INTERSTITIAL_EVERY_N_RUNS: int = 4
 const INTERSTITIAL_COOLDOWN_SEC: float = 90.0
 const MIN_RUN_TIME_FOR_INTERSTITIAL: float = 15.0
-const NATIVE_RESUME_TIMEOUT_MSEC: int = 3000
+const NATIVE_RESUME_TIMEOUT_MSEC: int = 8000
 const NATIVE_OPEN_TIMEOUT_MSEC: int = 15000
 const PRELOAD_RETRY_POLL_MSEC: int = 8000
 
@@ -43,11 +43,15 @@ var _last_preload_poll_msec: int = 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if not OS.is_debug_build() and USE_TEST_AD_UNITS:
+		push_warning("AdManager: USE_TEST_AD_UNITS is true in a release build; switch to false before Production launch.")
 	_detect_native_plugin()
-	if _can_use_mock():
-		_mock_overlay = MockAdOverlayScript.new() as CanvasLayer
-		_mock_overlay.connect("completed", _on_ad_finished)
-		add_child(_mock_overlay)
+	if _can_use_mock() and ResourceLoader.exists(MOCK_OVERLAY_PATH):
+		var mock_script: GDScript = load(MOCK_OVERLAY_PATH) as GDScript
+		if mock_script != null:
+			_mock_overlay = mock_script.new() as CanvasLayer
+			_mock_overlay.connect("completed", _on_ad_finished)
+			add_child(_mock_overlay)
 
 
 func _notification(what: int) -> void:
@@ -61,12 +65,16 @@ func _notification(what: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	_tick_timeouts(Time.get_ticks_msec())
+
+
+func _tick_timeouts(now_msec: int) -> void:
 	if _native_adapter == null:
 		return
-	var now_msec: int = Time.get_ticks_msec()
 	if _is_showing:
 		if _resumed_msec > 0 and now_msec - _resumed_msec >= NATIVE_RESUME_TIMEOUT_MSEC:
-			_on_ad_finished(false)
+			var pending_reward: bool = (_active_ad_type == "rewarded" and _native_adapter != null and bool(_native_adapter.call("consume_pending_earned_reward")))
+			_on_ad_finished(pending_reward)
 		elif not _left_app_for_ad and _ad_started_msec > 0 and now_msec - _ad_started_msec >= NATIVE_OPEN_TIMEOUT_MSEC:
 			_on_ad_finished(false)
 	elif not _is_native_rewarded_ready() and now_msec - _last_preload_poll_msec >= PRELOAD_RETRY_POLL_MSEC:
@@ -96,7 +104,13 @@ func ensure_preloaded() -> void:
 
 
 func _can_use_mock() -> bool:
-	return _native_adapter == null and (OS.is_debug_build() or not OS.has_feature("mobile"))
+	if OS.has_feature("android") or OS.has_feature("ios"):
+		return _native_adapter == null and OS.is_debug_build()
+	return _native_adapter == null
+
+
+func is_using_test_ads() -> bool:
+	return USE_TEST_AD_UNITS or OS.is_debug_build()
 
 
 func get_interstitial_unit_id() -> String:

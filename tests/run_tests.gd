@@ -33,11 +33,16 @@ func _assert(cond: bool, msg: String) -> void:
 
 func _run_all() -> void:
 	print("Running DriftOrDie headless test suite...")
-	var save_path: String = "user://save_data.cfg"
-	var tmp_path: String = "user://save_data.cfg.tmp"
+	var save_path: String = "user://save_data.dat"
+	var tmp_path: String = "user://save_data.dat.tmp"
+	var legacy_path: String = "user://save_data.cfg"
+	var legacy_tmp_path: String = "user://save_data.cfg.tmp"
 	var backup_exists: bool = FileAccess.file_exists(save_path)
 	var backup_bytes: PackedByteArray = FileAccess.get_file_as_bytes(save_path) if backup_exists else PackedByteArray()
+	var legacy_exists: bool = FileAccess.file_exists(legacy_path)
+	var legacy_bytes: PackedByteArray = FileAccess.get_file_as_bytes(legacy_path) if legacy_exists else PackedByteArray()
 	_reset_save_state(save_path, tmp_path)
+	_reset_save_state(legacy_path, legacy_tmp_path)
 	_test_score_tracker()
 	_test_catalog_and_sprites()
 	_test_save_manager()
@@ -52,6 +57,11 @@ func _run_all() -> void:
 	playtest_suite.call("run_all", self)
 	var balance_suite: RefCounted = (load("res://tests/test_missile_balance.gd") as GDScript).new() as RefCounted
 	balance_suite.call("run_all", self)
+	var receipt_suite: RefCounted = (load("res://tests/test_run_receipt.gd") as GDScript).new() as RefCounted
+	receipt_suite.call("run_all", self)
+	var security_suite: RefCounted = (load("res://tests/test_security_and_hardening.gd") as GDScript).new() as RefCounted
+	security_suite.call("run_all", self)
+	_restore_save_file(legacy_path, legacy_tmp_path, legacy_exists, legacy_bytes)
 	_restore_save_file(save_path, tmp_path, backup_exists, backup_bytes)
 	_stop_audio_players()
 	print("Tests finished: %d passed, %d failed." % [_passed, _failed])
@@ -76,6 +86,10 @@ func _reset_save_state(save_path: String, tmp_path: String) -> void:
 	_save_mgr.set("ads_removed", false)
 	_save_mgr.set("sfx_volume", 0.85)
 	_save_mgr.set("head_start_shield_armed", false)
+	_save_mgr.set("tamper_detected", false)
+	_save_mgr.set("_processed_token_hashes", PackedStringArray())
+	_save_mgr.set("_shop_ad_timestamps", PackedInt64Array())
+	_save_mgr.call("clear_car_records")
 	_save_mgr.set("_coins_dirty", false)
 	_save_mgr.set("_settings_dirty", false)
 
@@ -164,8 +178,8 @@ func _test_catalog_and_sprites() -> void:
 func _test_save_manager() -> void:
 	_save_mgr.call("add_coins", 250, false)
 	_save_mgr.call("flush_coins")
-	_assert(FileAccess.file_exists("user://save_data.cfg"), "SaveManager wrote user://save_data.cfg")
-	_assert(not FileAccess.file_exists("user://save_data.cfg.tmp"), "SaveManager cleaned up .tmp after atomic rename")
+	_assert(FileAccess.file_exists("user://save_data.dat"), "SaveManager wrote user://save_data.dat")
+	_assert(not FileAccess.file_exists("user://save_data.dat.tmp"), "SaveManager cleaned up .tmp after atomic rename")
 	_assert(not bool(_save_mgr.call("buy_car", "formula")), "SaveManager rejects unaffordable car")
 	_assert(bool(_save_mgr.call("buy_car", "buggy")), "SaveManager buys affordable car")
 	_assert(int(_save_mgr.get("coins")) == 50, "SaveManager deducted buggy price (250-200=50)")
@@ -356,7 +370,7 @@ func _test_billing_and_shop() -> void:
 	_assert(int(_save_mgr.get("coins")) == pre_pending_coins + 500, "BillingManager deduplicates repeated consume token")
 	_billing_mgr.call("_on_query_purchases_response", {
 		"response_code": 0,
-		"purchases": [{"product_ids": ["remove_ads"], "purchase_token": "tok_noads", "purchase_state": 1, "is_acknowledged": false}],
+		"purchases": [{"product_ids": ["remove_ads"], "purchase_token": "tok_noads", "purchase_state": 1, "is_acknowledged": true}],
 	})
 	_assert(bool(_save_mgr.get("ads_removed")), "BillingManager restores remove_ads via v3.3.0 query_purchases_response")
 	_save_mgr.call("set_ads_removed", false)
@@ -446,7 +460,9 @@ func _test_billing_and_shop() -> void:
 		"response_code": 0,
 		"purchases": [{"product_ids": PackedStringArray(["remove_ads"]), "purchase_token": "tok_jni_noads", "purchase_state": 1, "is_acknowledged": false}],
 	})
-	_assert(mock_client.acknowledge_calls.size() == 1 and mock_client.acknowledge_calls[0] == "tok_jni_noads" and bool(_save_mgr.get("ads_removed")), "BillingManager acknowledges and grants PackedStringArray remove_ads")
+	_assert(mock_client.acknowledge_calls.size() == 1 and mock_client.acknowledge_calls[0] == "tok_jni_noads" and not bool(_save_mgr.get("ads_removed")), "BillingManager waits for acknowledge_purchase OK before granting remove_ads")
+	_billing_mgr.call("_on_acknowledge_purchase_response", {"response_code": 0, "token": "tok_jni_noads", "debug_message": ""})
+	_assert(bool(_save_mgr.get("ads_removed")), "BillingManager grants PackedStringArray remove_ads after acknowledge OK")
 	_save_mgr.call("set_ads_removed", false)
 	var ok_before_recover: int = successes.size()
 	var qp_before: int = mock_client.query_purchases_calls
@@ -474,6 +490,8 @@ func _test_billing_and_shop() -> void:
 	(_billing_mgr.get("_loaded_products") as Dictionary).clear()
 	(_billing_mgr.get("_processed_tokens") as Dictionary).clear()
 	(_billing_mgr.get("_pending_consume_skus") as Dictionary).clear()
+	(_billing_mgr.get("_pending_ack_skus") as Dictionary).clear()
+	(_billing_mgr.get("_pending_ack_notify") as Dictionary).clear()
 	(_billing_mgr.get("_purchase_option_ids") as Dictionary).clear()
 	(_billing_mgr.get("_unfetched_codes") as Dictionary).clear()
 
@@ -520,6 +538,9 @@ func _test_world_integration() -> void:
 	_assert(int(ground_mat.get_shader_parameter("arena_mode")) == 1, "World sets shader arena_mode 1 for tarmac")
 	world.call("_on_arena_selected", "ice")
 	_assert(int(ground_mat.get_shader_parameter("arena_mode")) == 2, "World sets shader arena_mode 2 for ice")
+	_assert(str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "")) == "gl_compatibility", "Project uses gl_compatibility renderer")
+	_assert(str(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile", "")) == "gl_compatibility", "Project uses gl_compatibility renderer on mobile")
+	_assert(bool(ProjectSettings.get_setting("physics/common/physics_interpolation", false)), "Project enables physics interpolation")
 	var shop_node: Control = world.get_node("UILayer/ShopPanel") as Control
 	var router: RefCounted = world.get("_ui") as RefCounted
 	var saved_mock_overlay: Variant = _ad_mgr.get("_mock_overlay")
@@ -543,8 +564,12 @@ func _test_world_integration() -> void:
 	_assert(int(_save_mgr.get("coins")) == c0 + 50, "ShopPanel grants +50 coins on shop_coins rewarded ad")
 	router.call("close_shop")
 	_assert(not shop_node.visible and (world.get_node("UILayer/MainMenu") as Control).visible, "UIRouter returns to MainMenu from ShopPanel")
+	var bg_layer: CanvasLayer = world.get_node("BackgroundLayer") as CanvasLayer
+	_assert(bg_layer != null and bg_layer.follow_viewport_enabled, "BackgroundLayer enables follow_viewport_enabled for zero-lag ground")
 	var cam_menu: Camera2D = (world.get("player") as Node2D).get("game_camera") as Camera2D
+	_assert(cam_menu != null and cam_menu.top_level and cam_menu.offset == Vector2.ZERO, "Camera uses top_level and zero offset for physics interpolation")
 	_assert(cam_menu != null and is_equal_approx(cam_menu.zoom.x, 0.86), "Camera starts zoomed out at 0.86 on menu")
+	_assert(cam_menu != null and cam_menu.process_callback == Camera2D.CAMERA2D_PROCESS_PHYSICS, "Camera uses physics process callback")
 	_save_mgr.set("unlocked_arenas", PackedStringArray(["desert"]))
 	_save_mgr.set("selected_arena", "desert")
 	world.call("_apply_arena_theme", "ice")
@@ -552,9 +577,18 @@ func _test_world_integration() -> void:
 	world.call("_start_new_run")
 	_assert(int(ground_mat.get_shader_parameter("arena_mode")) == 0, "Starting run reverts locked preview to selected_arena shader")
 	_assert(cam_menu != null and is_equal_approx(cam_menu.zoom.x, 0.86), "Camera stays zoomed out at 0.86 on run start")
+	var obs_mgr: Node2D = world.get("obstacle_manager") as Node2D
+	_assert((obs_mgr.get("_chunks") as Dictionary).size() == 25, "ObstacleManager populates 5x5 chunks synchronously on reset")
+	var player_node: Node2D = world.get("player") as Node2D
+	player_node.global_position = Vector2(730.0, 0.0)
+	obs_mgr.call("_physics_process", 0.016)
+	var pending_after_1: int = (obs_mgr.get("_pending_chunks") as Array).size()
+	_assert(pending_after_1 == 3, "ObstacleManager drains 2 of 5 queued chunks on first physics tick (got %d left)" % pending_after_1)
+	obs_mgr.call("_physics_process", 0.016)
+	obs_mgr.call("_physics_process", 0.016)
+	_assert((obs_mgr.get("_pending_chunks") as Array).is_empty(), "ObstacleManager finishes draining queued chunks across physics ticks")
 	var combat: RefCounted = world.get("_combat") as RefCounted
 	var score_tracker: ScoreTracker = world.get("_score") as ScoreTracker
-	var player_node: Node2D = world.get("player") as Node2D
 	var col_shape: CollisionShape2D = player_node.get_node("CollisionShape2D") as CollisionShape2D
 	_assert(combat != null and bool(combat.get("is_active")), "World activates CombatFeedback on run start")
 	_assert(not paused, "World unpauses tree on run start")

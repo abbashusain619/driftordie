@@ -6,6 +6,7 @@ signal purchase_failed(sku_id: String, reason: String)
 
 const BillingClientScript: GDScript = preload("res://addons/GodotGooglePlayBilling/BillingClient.gd")
 const CatalogHelper = preload("res://scripts/services/billing_catalog_helper.gd")
+const SecurityGuard = preload("res://scripts/services/security_guard.gd")
 const RESPONSE_OK: int = 0
 const RESPONSE_USER_CANCELED: int = 1
 const RESPONSE_ITEM_ALREADY_OWNED: int = 7
@@ -27,6 +28,8 @@ var _localized_prices: Dictionary = {}
 var _loaded_products: Dictionary = {}
 var _processed_tokens: Dictionary = {}
 var _pending_consume_skus: Dictionary = {}
+var _pending_ack_skus: Dictionary = {}
+var _pending_ack_notify: Dictionary = {}
 var _purchase_option_ids: Dictionary = {}
 var _unfetched_codes: Dictionary = {}
 var _catalog_in_flight: bool = false
@@ -55,7 +58,9 @@ func _detect_billing_plugin() -> void:
 	_client.call("start_connection")
 
 func is_mock_mode() -> bool:
-	return _client == null and (OS.is_debug_build() or not OS.has_feature("mobile"))
+	if OS.has_feature("android") or OS.has_feature("ios"):
+		return _client == null and OS.is_debug_build()
+	return _client == null
 
 func is_live_store_ready() -> bool:
 	return _client != null and _connected
@@ -104,6 +109,8 @@ func _launch_purchase(sku_id: String) -> bool:
 	return true
 
 func purchase(sku_id: String) -> bool:
+	if not SecurityGuard.is_integrity_valid():
+		purchase_failed.emit(sku_id, "APP INTEGRITY CHECK FAILED"); return false
 	var prod: Dictionary = get_product(sku_id)
 	if prod.is_empty():
 		purchase_failed.emit(sku_id, "UNKNOWN ITEM"); return false
@@ -189,9 +196,29 @@ func _on_purchase_updated(response: Dictionary) -> void:
 func _on_query_purchases_response(response: Dictionary) -> void:
 	var was_restore: bool = _restore_requested
 	_restore_requested = false
+	var code: int = int(response.get("response_code", -1))
+	var purchases_var: Variant = response.get("purchases", [])
+	var purchases: Array = purchases_var as Array if purchases_var is Array else []
+	if code == RESPONSE_OK and _client != null:
+		_reconcile_non_consumables(purchases)
 	var handled_any: bool = _process_purchases_response(response, true, was_restore)
-	if was_restore and int(response.get("response_code", -1)) == RESPONSE_OK and not handled_any:
+	if was_restore and code == RESPONSE_OK and not handled_any:
 		purchase_succeeded.emit("", "NO ADS RESTORED" if SaveManager.ads_removed else "NOTHING TO RESTORE")
+		store_updated.emit()
+
+func _reconcile_non_consumables(purchases: Array) -> void:
+	var owns_remove_ads: bool = false
+	for item in purchases:
+		if not (item is Dictionary): continue
+		var p: Dictionary = item as Dictionary
+		if int(p.get("purchase_state", 0)) != PURCHASE_STATE_PURCHASED: continue
+		var sku: String = CatalogHelper.extract_product_id(p)
+		var token: String = str(p.get("purchase_token", ""))
+		if sku == "remove_ads" and token != "" and SecurityGuard.verify_purchase_signature(p, sku, token):
+			owns_remove_ads = true
+			break
+	if not owns_remove_ads and SaveManager.ads_removed:
+		SaveManager.set_ads_removed(false)
 		store_updated.emit()
 
 func _process_purchases_response(response: Dictionary, is_query: bool, emit_query_errors: bool = false) -> bool:
@@ -206,6 +233,9 @@ func _process_purchases_response(response: Dictionary, is_query: bool, emit_quer
 	return _handle_purchases(purchases_var as Array, is_query) if purchases_var is Array else false
 
 func _handle_purchases(purchases: Array, is_query: bool) -> bool:
+	if not SecurityGuard.is_integrity_valid():
+		if not is_query: purchase_failed.emit("", "APP INTEGRITY CHECK FAILED")
+		return false
 	var handled_any: bool = false
 	for item in purchases:
 		if not (item is Dictionary): continue
@@ -217,20 +247,30 @@ func _handle_purchases(purchases: Array, is_query: bool) -> bool:
 		if state != PURCHASE_STATE_PURCHASED: continue
 		var token: String = str(p.get("purchase_token", ""))
 		var sku: String = CatalogHelper.extract_product_id(p)
-		if token == "" or sku == "" or _processed_tokens.has(token) or _pending_consume_skus.has(token): continue
+		if token == "" or sku == "" or _processed_tokens.has(token) or _pending_consume_skus.has(token) or _pending_ack_skus.has(token): continue
+		if SaveManager.has_processed_purchase_token(token): continue
 		var prod: Dictionary = get_product(sku)
 		if prod.is_empty(): continue
+		if not SecurityGuard.verify_purchase_signature(p, sku, token):
+			if not is_query: purchase_failed.emit(sku, "PURCHASE VERIFICATION FAILED")
+			continue
 		if bool(prod.get("consumable", false)):
 			_pending_consume_skus[token] = sku
 			handled_any = true
 			if _client != null: _client.call("consume_purchase", token)
 		else:
-			_processed_tokens[token] = true
-			if not bool(p.get("is_acknowledged", false)) and _client != null:
-				_client.call("acknowledge_purchase", token)
 			var already_owned: bool = (sku == "remove_ads" and SaveManager.ads_removed)
-			_grant_product(sku, "", not (is_query and already_owned))
-			handled_any = handled_any or not already_owned
+			var is_acked: bool = bool(p.get("is_acknowledged", false))
+			if is_acked or _client == null:
+				_processed_tokens[token] = true
+				SaveManager.record_processed_purchase_token(token, false)
+				_grant_product(sku, "", not (is_query and already_owned))
+				handled_any = handled_any or not already_owned
+			else:
+				_pending_ack_skus[token] = sku
+				_pending_ack_notify[token] = not (is_query and already_owned)
+				handled_any = true
+				_client.call("acknowledge_purchase", token)
 	return handled_any
 
 func _on_consume_purchase_response(response: Dictionary) -> void:
@@ -240,10 +280,28 @@ func _on_consume_purchase_response(response: Dictionary) -> void:
 	var sku: String = str(_pending_consume_skus.get(token, ""))
 	_pending_consume_skus.erase(token)
 	if code == RESPONSE_OK and sku != "":
-		_processed_tokens[token] = true
-		_grant_product(sku)
+		var gain: int = int(get_product(sku).get("coins", 0))
+		if gain > 0 and SaveManager.grant_purchased_coins(token, gain):
+			_processed_tokens[token] = true
+			purchase_succeeded.emit(sku, "+%d COINS" % gain)
+			store_updated.emit()
+		else:
+			purchase_failed.emit(sku, "SAVE FAILED - RETRYING")
 	elif sku != "":
 		purchase_failed.emit(sku, CatalogHelper.format_error(code, str(response.get("debug_message", ""))))
 
-func _on_acknowledge_purchase_response(_response: Dictionary) -> void:
+func _on_acknowledge_purchase_response(response: Dictionary) -> void:
+	var code: int = int(response.get("response_code", -1))
+	var token: String = str(response.get("token", ""))
+	if token != "" and not _processed_tokens.has(token) and _pending_ack_skus.has(token):
+		var sku: String = str(_pending_ack_skus[token])
+		var should_notify: bool = bool(_pending_ack_notify.get(token, true))
+		_pending_ack_skus.erase(token)
+		_pending_ack_notify.erase(token)
+		if code == RESPONSE_OK and sku != "":
+			_processed_tokens[token] = true
+			SaveManager.record_processed_purchase_token(token, false)
+			_grant_product(sku, "", should_notify)
+		elif sku != "":
+			purchase_failed.emit(sku, CatalogHelper.format_error(code, str(response.get("debug_message", ""))))
 	store_updated.emit()

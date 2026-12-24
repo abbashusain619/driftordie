@@ -7,6 +7,7 @@ var obstacle_manager: Node2D = null
 var _warning_timer: float = WARNING_DURATION
 var _warning_active: bool = true
 var _pattern: int = 0
+var _last_blink_phase: int = -1
 
 
 func _is_pos_clear(world_pos: Vector2) -> bool:
@@ -46,6 +47,7 @@ func _ready() -> void:
 					var aim_offset: Vector2 = Vector2(randf_range(-220.0, 220.0), randf_range(-220.0, 220.0))
 					child.global_position = spawn_pos
 					child.look_at(target.global_position + aim_offset)
+					child.reset_physics_interpolation()
 		1:
 			# Pattern 1: The Parallel Wall
 			look_at(target.global_position)
@@ -54,6 +56,7 @@ func _ready() -> void:
 					child.position = Vector2(0.0, float(index - 2) * 110.0)
 					child.rotation = 0.0
 					_nudge_clear_backward(child)
+					child.reset_physics_interpolation()
 					index += 1
 		2:
 			# Pattern 2: The Shotgun Fan
@@ -64,6 +67,7 @@ func _ready() -> void:
 					child.position = Vector2.from_angle(ang) * 48.0
 					child.rotation = ang
 					_nudge_clear_backward(child)
+					child.reset_physics_interpolation()
 					index += 1
 
 	AudioManager.play("warning")
@@ -80,7 +84,10 @@ func _compute_offscreen_dist() -> float:
 func _physics_process(delta: float) -> void:
 	if _warning_active:
 		_warning_timer -= delta
-		queue_redraw()
+		var blink_phase: int = int((WARNING_DURATION - _warning_timer) * 16.0) % 2
+		if blink_phase != _last_blink_phase:
+			_last_blink_phase = blink_phase
+			queue_redraw()
 		if _warning_timer <= 0.0:
 			_warning_active = false
 			for child in get_children():
@@ -92,7 +99,7 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 
-func cancel_warning_in_radius(origin: Vector2, radius: float) -> void:
+func cancel_warning_in_radius(origin: Vector2, radius: float, cause: String = "emp") -> void:
 	if not _warning_active:
 		return
 	var remaining: int = 0
@@ -107,7 +114,7 @@ func cancel_warning_in_radius(origin: Vector2, radius: float) -> void:
 		var closest_pt: Vector2 = Geometry2D.get_closest_point_to_segment(origin, start_p, end_p)
 		if closest_pt.distance_to(origin) <= radius:
 			var emit_pos: Vector2 = start_p if start_p.distance_to(origin) <= radius else closest_pt
-			GameEvents.missile_destroyed.emit(emit_pos, missile.missile_color, "emp", missile.score_value)
+			GameEvents.missile_destroyed.emit(emit_pos, missile.missile_color, cause, missile.score_value)
 			missile.call("_destroy_silently")
 		else:
 			remaining += 1

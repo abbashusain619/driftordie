@@ -12,6 +12,8 @@ var _flash_timer: float = 0.0
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	set_physics_process(false)
 	_apply_shape()
 	queue_redraw()
 
@@ -34,6 +36,7 @@ func _apply_shape() -> void:
 
 func flash_hit(_hit_color: Color) -> void:
 	_flash_timer = 0.18
+	set_physics_process(true)
 	queue_redraw()
 
 
@@ -41,6 +44,10 @@ func _physics_process(delta: float) -> void:
 	if _flash_timer > 0.0:
 		_flash_timer = maxf(_flash_timer - delta, 0.0)
 		queue_redraw()
+		if _flash_timer <= 0.0:
+			set_physics_process(false)
+	else:
+		set_physics_process(false)
 
 
 func _draw() -> void:

@@ -12,6 +12,7 @@ var _ad_btn: Button = null
 var _buy_btns: Dictionary = {}
 var _armed_sku: String = ""
 var _pending_ad_reward: bool = false
+var _ad_tick_accum: float = 0.0
 
 
 func _ready() -> void:
@@ -30,6 +31,17 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED: _apply_safe_area()
+
+func _process(delta: float) -> void:
+	if not visible or _ad_btn == null:
+		return
+	var status: Dictionary = SaveManager.get_shop_ad_status()
+	if int(status["cooldown_remaining"]) <= 0:
+		return
+	_ad_tick_accum += delta
+	if _ad_tick_accum >= 1.0:
+		_ad_tick_accum = 0.0
+		_refresh_view()
 
 func _apply_safe_area() -> void:
 	if _safe_margin != null: UIThemeHelper.apply_safe_margins(_safe_margin, get_viewport_rect().size, 14)
@@ -136,6 +148,14 @@ func open_panel() -> void:
 func _on_watch_ad_pressed() -> void:
 	if AdManager.is_ad_showing():
 		return
+	var status: Dictionary = SaveManager.get_shop_ad_status()
+	if not bool(status["allowed"]):
+		var cd: int = int(status["cooldown_remaining"])
+		var msg: String = "WAIT %s" % UIThemeHelper.format_time(float(cd)) if cd > 0 else "DAILY LIMIT REACHED"
+		_set_feedback(msg, UIThemeHelper.COL_ORANGE)
+		AudioManager.play("denied")
+		_refresh_view()
+		return
 	AudioManager.play("ui_click")
 	_armed_sku = ""
 	_pending_ad_reward = true
@@ -149,6 +169,7 @@ func _on_watch_ad_pressed() -> void:
 func _on_ad_reward_granted(reward_id: String) -> void:
 	if reward_id == "shop_coins" and _pending_ad_reward:
 		_pending_ad_reward = false
+		SaveManager.record_shop_ad_reward()
 		SaveManager.add_coins(FREE_AD_COINS, true)
 		AudioManager.play("purchase")
 		AudioManager.vibrate(35)
@@ -208,9 +229,23 @@ func _refresh_view() -> void:
 	_wallet_lbl.text = str(SaveManager.coins)
 	_mode_lbl.text = BillingManager.get_store_status_text()
 	if _ad_btn != null:
-		var ad_ready: bool = AdManager.is_rewarded_ready() and not _pending_ad_reward
+		var status: Dictionary = SaveManager.get_shop_ad_status()
+		var cd: int = int(status["cooldown_remaining"])
+		var used: int = int(status["used_today"])
+		var limit: int = int(status["daily_limit"])
+		var rate_limited: bool = not bool(status["allowed"])
+		var ad_ready: bool = AdManager.is_rewarded_ready() and not _pending_ad_reward and not rate_limited
 		_ad_btn.disabled = not ad_ready
-		_ad_btn.text = "WAIT..." if _pending_ad_reward else ("WATCH AD" if ad_ready else "LOADING")
+		if _pending_ad_reward:
+			_ad_btn.text = "WAIT..."
+		elif used >= limit:
+			_ad_btn.text = "LIMIT %d/%d" % [used, limit]
+		elif cd > 0:
+			_ad_btn.text = "WAIT %s" % UIThemeHelper.format_time(float(cd))
+		elif ad_ready:
+			_ad_btn.text = "WATCH AD"
+		else:
+			_ad_btn.text = "LOADING"
 		UIThemeHelper.style_button(_ad_btn, UIThemeHelper.COL_GREEN if ad_ready else UIThemeHelper.COL_MUTED, 13, 44.0, ad_ready)
 	var pending_sku: String = BillingManager.get_pending_purchase_sku()
 	for prod in BillingManager.get_products():

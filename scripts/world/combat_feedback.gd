@@ -19,6 +19,28 @@ func _init(p_score: ScoreTracker, p_effects: EffectsSpawner, p_coin_manager: Nod
 	GameEvents.coin_collected.connect(_on_coin_collected)
 	GameEvents.shield_broken.connect(_on_shield_broken)
 	GameEvents.emp_triggered.connect(_effects.play_emp_feedback)
+	GameEvents.revive_emp_triggered.connect(_on_revive_emp_triggered)
+
+
+func dispose() -> void:
+	if GameEvents.missile_collision_kill.is_connected(_on_missile_collision_kill):
+		GameEvents.missile_collision_kill.disconnect(_on_missile_collision_kill)
+	if GameEvents.missile_destroyed.is_connected(_on_missile_destroyed):
+		GameEvents.missile_destroyed.disconnect(_on_missile_destroyed)
+	if GameEvents.pickup_collected.is_connected(_on_pickup_collected):
+		GameEvents.pickup_collected.disconnect(_on_pickup_collected)
+	if GameEvents.coin_collected.is_connected(_on_coin_collected):
+		GameEvents.coin_collected.disconnect(_on_coin_collected)
+	if GameEvents.shield_broken.is_connected(_on_shield_broken):
+		GameEvents.shield_broken.disconnect(_on_shield_broken)
+	if _effects != null and GameEvents.emp_triggered.is_connected(_effects.play_emp_feedback):
+		GameEvents.emp_triggered.disconnect(_effects.play_emp_feedback)
+	if GameEvents.revive_emp_triggered.is_connected(_on_revive_emp_triggered):
+		GameEvents.revive_emp_triggered.disconnect(_on_revive_emp_triggered)
+
+
+func _on_revive_emp_triggered(origin: Vector2, radius: float) -> void:
+	_effects.play_emp_feedback(origin, radius, "revive_clear")
 
 
 func _on_missile_collision_kill(pos: Vector2, color: Color, base_points: int) -> void:
@@ -42,6 +64,8 @@ func _on_missile_destroyed(pos: Vector2, color: Color, cause: String, base_point
 	if cause == "emp":
 		var pts: int = _score.record_flat_kill(base_points)
 		_effects.spawn_floating_text(pos, "+%d" % pts, UIThemeHelper.COL_GOLD, 20)
+		AudioManager.play("explosion", 1.25, -8.0)
+	elif cause == "revive_clear":
 		AudioManager.play("explosion", 1.25, -8.0)
 
 

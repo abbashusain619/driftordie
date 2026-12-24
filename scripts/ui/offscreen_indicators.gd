@@ -8,11 +8,18 @@ const INK: Color = Color(0.106, 0.078, 0.071, 1.0)
 const CREAM: Color = Color(0.961, 0.914, 0.800, 1.0)
 
 var _pulse_time: float = 0.0
+var _safe_insets: Dictionary = {"top": 0.0, "bottom": 0.0, "left": 0.0, "right": 0.0}
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_safe_insets = UIThemeHelper.get_safe_insets(size)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_safe_insets = UIThemeHelper.get_safe_insets(size)
 
 
 func _process(delta: float) -> void:
@@ -28,14 +35,14 @@ func _draw() -> void:
 		return
 
 	var canvas_xform: Transform2D = get_viewport().get_canvas_transform()
-	var insets: Dictionary = UIThemeHelper.get_safe_insets(size)
+	var insets: Dictionary = _safe_insets
 	var vp_rect: Rect2 = Rect2(Vector2.ZERO, size)
 	var min_x: float = EDGE_PAD_X + float(insets["left"])
 	var max_x: float = maxf(min_x + 10.0, size.x - EDGE_PAD_X - float(insets["right"]))
 	var min_y: float = EDGE_PAD_TOP + float(insets["top"])
 	var max_y: float = maxf(min_y + 10.0, size.y - EDGE_PAD_BOTTOM - float(insets["bottom"]))
 	var center: Vector2 = size * 0.5
-	var cam_world: Vector2 = cam.get_screen_center_position()
+	var cam_world: Vector2 = canvas_xform.affine_inverse() * center
 
 	# Off-screen missile arrows
 	var groups: Array[String] = ["missile", "mini_missile", "barrage_missile"]

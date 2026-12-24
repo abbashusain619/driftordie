@@ -179,13 +179,13 @@ func handle_hazard_hit(cause: String, bounce_normal: Vector2 = Vector2.ZERO) -> 
 	_detach_trails()
 	visible = false
 	GameEvents.player_died.emit(cause)
-func _clear_nearby_missiles(radius: float) -> void:
+func _clear_nearby_missiles(radius: float, cause: String = "emp") -> void:
 	for group_name in ["missile", "mini_missile", "barrage_missile"]:
 		for node in get_tree().get_nodes_in_group(group_name):
 			if node is BaseMissile and is_instance_valid(node):
 				var m: BaseMissile = node as BaseMissile
 				if m.launched and not m.is_destroyed and not m.is_dying and m.global_position.distance_to(global_position) <= radius:
-					m.detonate_by_emp()
+					m.detonate_by_emp(cause)
 func _step_attract_drift(delta: float) -> void:
 	var radial_dir: Vector2 = global_position.normalized() if global_position.length_squared() > 1.0 else Vector2.RIGHT
 	var tangent_dir: Vector2 = Vector2(-radial_dir.y, radial_dir.x)
@@ -209,14 +209,15 @@ func _find_safe_revive_pos(push_back: bool) -> Vector2:
 func revive_in_place(push_back: bool = false) -> void:
 	_detach_trails()
 	global_position = _find_safe_revive_pos(push_back)
+	reset_physics_interpolation()
 	collision_shape.set_deferred("disabled", false)
 	is_active = true
 	visible = true
 	has_shield = false
 	invuln_timer = 2.6
 	velocity = transform.x * (_base_max_speed * 0.65)
-	_clear_nearby_missiles(REVIVE_CLEAR_RADIUS)
-	GameEvents.emp_triggered.emit(global_position, REVIVE_CLEAR_RADIUS)
+	_clear_nearby_missiles(REVIVE_CLEAR_RADIUS, "revive_clear")
+	GameEvents.revive_emp_triggered.emit(global_position, REVIVE_CLEAR_RADIUS)
 	_sync_visuals()
 func start_attract_demo() -> void:
 	_reset_common(Vector2(ATTRACT_RADIUS, 0.0), PI * 0.5, false)
@@ -237,6 +238,7 @@ func _reset_common(start_pos: Vector2, start_rotation: float, active_flag: bool)
 	is_attract_mode = false
 	global_position = start_pos
 	rotation = start_rotation
+	reset_physics_interpolation()
 	touch_steer_input = 0.0
 	analog_vector = Vector2.ZERO
 	has_shield = false

@@ -17,6 +17,8 @@ var auto_home: bool = false
 var _pop_vel: Vector2 = Vector2.ZERO
 var _collected: bool = false
 var _spin_time: float = 0.0
+var _last_frame: int = -1
+var _last_bob_y: float = -999.0
 
 
 func _ready() -> void:
@@ -30,6 +32,8 @@ func setup(p_value: int = 1, p_pop_vel: Vector2 = Vector2.ZERO, p_magnet_target:
 	_pop_vel = p_pop_vel
 	magnet_target = p_magnet_target
 	auto_home = p_auto_home
+	_last_frame = -1
+	_last_bob_y = -999.0
 	queue_redraw()
 
 
@@ -67,7 +71,12 @@ func _physics_process(delta: float) -> void:
 				var pull_ratio: float = clampf(1.0 - (dist / MAGNET_RADIUS) * 0.45, 0.55, 1.0)
 				global_position += (to_player / dist) * minf(MAGNET_SPEED * pull_ratio * delta, dist)
 
-	queue_redraw()
+	var frame: int = int(_spin_time * 10.0) % 4
+	var bob_y: float = round(sin(_spin_time * 7.0) * 2.0)
+	if frame != _last_frame or bob_y != _last_bob_y:
+		_last_frame = frame
+		_last_bob_y = bob_y
+		queue_redraw()
 
 
 func _collect() -> void:

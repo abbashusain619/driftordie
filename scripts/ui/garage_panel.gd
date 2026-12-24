@@ -4,6 +4,7 @@ signal closed()
 signal shop_pressed()
 
 const GaragePreviewScript: GDScript = preload("res://scripts/ui/garage_preview.gd")
+const CarRecords = preload("res://scripts/utilities/car_records.gd")
 const STAT_MAX: int = 5
 
 var _center_margin: MarginContainer = null
@@ -11,6 +12,7 @@ var _wallet_lbl: Label = null
 var _preview: Control = null
 var _name_lbl: Label = null
 var _perk_lbl: Label = null
+var _best_lbl: Label = null
 var _feedback_lbl: Label = null
 var _action_btn: Button = null
 var _speed_pips: Array[Panel] = []
@@ -116,6 +118,7 @@ func _build_ui() -> void:
 
 	_name_lbl = _make_label(box, "RALLY COUPE", 24, UIThemeHelper.COL_CREAM, 2, HORIZONTAL_ALIGNMENT_CENTER)
 	_perk_lbl = _make_label(box, "BALANCED ALL-ROUNDER", 13, UIThemeHelper.COL_GOLD, 1, HORIZONTAL_ALIGNMENT_CENTER)
+	_best_lbl = _make_label(box, "BEST --:--", 12, UIThemeHelper.COL_MUTED, 1, HORIZONTAL_ALIGNMENT_CENTER)
 
 	var stats_box: VBoxContainer = VBoxContainer.new()
 	stats_box.add_theme_constant_override("separation", 6)
@@ -230,6 +233,9 @@ func _refresh_view() -> void:
 	_name_lbl.text = str(cfg["name"])
 	_perk_lbl.text = str(cfg["perk"])
 	_perk_lbl.add_theme_color_override("font_color", UIThemeHelper.COL_BLUE.lightened(0.32) if has_shield_perk else UIThemeHelper.COL_GOLD)
+	var best_info: Dictionary = CarRecords.format_garage_best(SaveManager.get_car_record(car_id))
+	_best_lbl.text = str(best_info["text"])
+	_best_lbl.add_theme_color_override("font_color", best_info["color"] as Color)
 	_set_pips(_speed_pips, int(cfg["stat_speed"]), UIThemeHelper.COL_ORANGE)
 	_set_pips(_accel_pips, int(cfg["stat_accel"]), UIThemeHelper.COL_RED)
 	_set_pips(_turn_pips, int(cfg["stat_turn"]), UIThemeHelper.COL_GOLD)
